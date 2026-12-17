@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+
 import { Alert, Card, Link } from "@/components";
+
 import { Button } from "../../components/Button";
 import { PkmnSelector } from "../../components/PkmnSelector";
 import { ComparisonTable } from "../../features/ComparisonTable";
@@ -130,7 +132,7 @@ function createComparisonData(decks: DeckEntry[]): ComparisonCard[] {
     }
   }
 
-  return Array.from(cardMap.values()).sort((a, b) => {
+  return Array.from(cardMap.values()).toSorted((a, b) => {
     // First sort by category
     const aCategoryIndex = VALID_CATEGORIES.indexOf(a.category);
     const bCategoryIndex = VALID_CATEGORIES.indexOf(b.category);

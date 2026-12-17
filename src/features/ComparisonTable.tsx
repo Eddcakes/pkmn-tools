@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 import { Alert } from "@/components";
 import { PreviewCard } from "@/components/PreviewCard";
 
@@ -209,7 +210,10 @@ export function ComparisonTable({
                     key={item.cardId}
                     className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
                   >
-                    <td className="px-6 py-4 text-sm text-gray-900 border-b border-gray-200">
+                    <td
+                      aria-label={item.displayName}
+                      className="px-6 py-4 text-sm text-gray-900 border-b border-gray-200"
+                    >
                       <PreviewCard cardName={item.displayName}>
                         <span className="hover:text-blue-600 hover:underline transition-colors">
                           {item.displayName}

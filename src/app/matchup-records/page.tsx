@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+
 import { Alert } from "@/components/Alert";
 import { ButtonGroup, type ButtonGroupOption } from "@/components/ButtonGroup";
 import { IconButton } from "@/components/IconButton";
@@ -19,6 +20,7 @@ import {
   updateRecentPokemonSettings
 } from "@/utils/matchupSettings";
 import { POKEMON_VISIBLE_OPTIONS } from "@/utils/pokemon";
+
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { Select } from "../../components/Select";
@@ -43,6 +45,57 @@ const VISIBLE_POKEMON_LOOKUP = new Map(
     [option.label.toLowerCase(), option.value]
   ])
 );
+
+const POKEMON_LABEL_BY_VALUE = new Map(
+  POKEMON_VISIBLE_OPTIONS.map((option) => [option.value, option.label])
+);
+
+const normalizePokemonValue = (value: string): string | null => {
+  const normalized = value.trim().toLowerCase();
+
+  if (!normalized) {
+    return "";
+  }
+
+  return VISIBLE_POKEMON_LOOKUP.get(normalized) ?? null;
+};
+
+const buildDeckLabel = (primaryPokemon: string, secondaryPokemon: string) => {
+  const selectedPokemon = [primaryPokemon, secondaryPokemon].filter((value) =>
+    value.trim()
+  );
+
+  return selectedPokemon.join(" + ");
+};
+
+const buildPokemonGroups = (
+  recentValues: string[],
+  recentGroupLabel: string
+): PkmnSelectorGroup[] => {
+  const recentOptions = recentValues
+    .map((value) => {
+      const label = POKEMON_LABEL_BY_VALUE.get(value);
+      return label ? { value, label } : null;
+    })
+    .filter((option): option is { value: string; label: string } =>
+      Boolean(option)
+    );
+
+  return [
+    ...(recentOptions.length > 0
+      ? [
+          {
+            label: recentGroupLabel,
+            options: recentOptions
+          }
+        ]
+      : []),
+    {
+      label: "All Pokemon",
+      options: POKEMON_VISIBLE_OPTIONS
+    }
+  ];
+};
 
 const startOfLocalDayTimestamp = (dateValue: string): number =>
   new Date(`${dateValue}T00:00:00.000`).getTime();
@@ -99,20 +152,20 @@ export default function MatchupRecordsPage() {
 
   const hasAnyFilter = Boolean(
     userPrimaryPokemonFilter ||
-      userSecondaryPokemonFilter ||
-      opponentPrimaryPokemonFilter ||
-      opponentSecondaryPokemonFilter ||
-      formatFilter ||
-      latestSetFilter ||
-      startDateFilter ||
-      endDateFilter
+    userSecondaryPokemonFilter ||
+    opponentPrimaryPokemonFilter ||
+    opponentSecondaryPokemonFilter ||
+    formatFilter ||
+    latestSetFilter ||
+    startDateFilter ||
+    endDateFilter
   );
 
   const hasAnyDeckFilter = Boolean(
     userPrimaryPokemonFilter ||
-      userSecondaryPokemonFilter ||
-      opponentPrimaryPokemonFilter ||
-      opponentSecondaryPokemonFilter
+    userSecondaryPokemonFilter ||
+    opponentPrimaryPokemonFilter ||
+    opponentSecondaryPokemonFilter
   );
 
   useEffect(() => {
@@ -139,16 +192,6 @@ export default function MatchupRecordsPage() {
 
   type DeckPokemonField = keyof typeof deckPokemonSetters;
 
-  const normalizePokemonValue = (value: string): string | null => {
-    const normalized = value.trim().toLowerCase();
-
-    if (!normalized) {
-      return "";
-    }
-
-    return VISIBLE_POKEMON_LOOKUP.get(normalized) ?? null;
-  };
-
   const handleDeckPokemonChange = (value: string, fieldName?: string) => {
     if (!fieldName || !(fieldName in deckPokemonSetters)) {
       return;
@@ -162,16 +205,8 @@ export default function MatchupRecordsPage() {
     deckPokemonSetters[fieldName as DeckPokemonField](normalizedPokemonValue);
   };
 
-  const buildDeckLabel = (primaryPokemon: string, secondaryPokemon: string) => {
-    const selectedPokemon = [primaryPokemon, secondaryPokemon].filter((value) =>
-      value.trim()
-    );
-
-    return selectedPokemon.join(" + ");
-  };
-
   // Sort records by most recent first
-  const sortedRecords = [...records].sort(
+  const sortedRecords = records.toSorted(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
@@ -201,65 +236,24 @@ export default function MatchupRecordsPage() {
       ? (settings.defaultSet ?? "")
       : latestSetOverrideValue;
 
-  const allPokemonOptions = useMemo(() => POKEMON_VISIBLE_OPTIONS, []);
-
-  const pokemonLabelByValue = useMemo(
-    () =>
-      new Map(allPokemonOptions.map((option) => [option.value, option.label])),
-    [allPokemonOptions]
-  );
-
-  const buildPokemonGroups = useMemo(
-    () =>
-      (
-        recentValues: string[],
-        recentGroupLabel: string
-      ): PkmnSelectorGroup[] => {
-        const recentOptions = recentValues
-          .map((value) => {
-            const label = pokemonLabelByValue.get(value);
-            return label ? { value, label } : null;
-          })
-          .filter((option): option is { value: string; label: string } =>
-            Boolean(option)
-          );
-
-        return [
-          ...(recentOptions.length > 0
-            ? [
-                {
-                  label: recentGroupLabel,
-                  options: recentOptions
-                }
-              ]
-            : []),
-          {
-            label: "All Pokemon",
-            options: allPokemonOptions
-          }
-        ];
-      },
-    [allPokemonOptions, pokemonLabelByValue]
-  );
-
   const userPrimaryGroups = useMemo(
     () => buildPokemonGroups(settings.recentUserPrimary, "Recent"),
-    [buildPokemonGroups, settings.recentUserPrimary]
+    [settings.recentUserPrimary]
   );
 
   const userSecondaryGroups = useMemo(
     () => buildPokemonGroups(settings.recentUserSecondary, "Recent"),
-    [buildPokemonGroups, settings.recentUserSecondary]
+    [settings.recentUserSecondary]
   );
 
   const opponentPrimaryGroups = useMemo(
     () => buildPokemonGroups(settings.recentOpponentPrimary, "Recent"),
-    [buildPokemonGroups, settings.recentOpponentPrimary]
+    [settings.recentOpponentPrimary]
   );
 
   const opponentSecondaryGroups = useMemo(
     () => buildPokemonGroups(settings.recentOpponentSecondary, "Recent"),
-    [buildPokemonGroups, settings.recentOpponentSecondary]
+    [settings.recentOpponentSecondary]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {

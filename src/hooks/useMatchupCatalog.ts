@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
+
 import { api } from "../../convex/_generated/api";
 
 export function useMatchupCatalog() {
@@ -10,8 +11,8 @@ export function useMatchupCatalog() {
   const latestSets = catalog?.latestSets.map((item) => item.value) ?? [];
 
   return {
-    formats: [...formats].reverse(),
-    latestSets: [...latestSets].reverse(),
+    formats: formats.toReversed(),
+    latestSets: latestSets.toReversed(),
     isLoading: catalog === undefined
   };
 }

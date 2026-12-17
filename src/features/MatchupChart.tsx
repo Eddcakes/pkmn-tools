@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
 import type { MatchupChartData } from "../utils/matchupRecords";
 
 interface MatchupChartProps {
@@ -213,7 +214,7 @@ export function MatchupChart({
                       cellCounts.wins + cellCounts.losses + cellCounts.ties > 0;
                     const isActive = Boolean(
                       hasData &&
-                        isCellActive?.(userArchetype, opponentArchetype)
+                      isCellActive?.(userArchetype, opponentArchetype)
                     );
 
                     return (

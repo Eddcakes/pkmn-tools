@@ -1,5 +1,6 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Fragment, type MouseEvent, useId, useMemo, useState } from "react";
+
 import { CheckIcon, ChevronIcon, CrossIcon } from "./Icons";
 
 export interface SelectOption {
@@ -51,7 +52,7 @@ export function Select({
 
       return groups
         .map((group) => {
-          const options = group.options.filter((option) => {
+          const filteredOptions = group.options.filter((option) => {
             if (seenValues.has(option.value)) {
               return false;
             }
@@ -65,7 +66,7 @@ export function Select({
           return {
             key: count === 1 ? group.label : `${group.label}-${count}`,
             label: group.label,
-            options
+            options: filteredOptions
           };
         })
         .filter((group) => group.options.length > 0);

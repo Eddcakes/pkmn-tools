@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
+
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
@@ -109,8 +110,8 @@ export function EditDeckModal({
       } else {
         setError("Failed to update deck - deck not found");
       }
-    } catch (error) {
-      console.error("Error updating deck:", error);
+    } catch (err) {
+      console.error("Error updating deck:", err);
       setError("Failed to update deck. Please try again.");
     } finally {
       setIsSubmitting(false);

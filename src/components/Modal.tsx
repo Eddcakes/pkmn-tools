@@ -1,4 +1,6 @@
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+"use client";
+
+import { type ReactNode, useEffect, useId } from "react";
 
 interface ModalProps {
   isOpen: boolean;
@@ -19,6 +21,21 @@ export function Modal({
   showCloseButton = true,
   closeOnOverlayClick = true
 }: ModalProps) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const maxWidthClasses = {
@@ -29,33 +46,33 @@ export function Modal({
     "2xl": "max-w-6xl"
   };
 
-  const handleOverlayClick = (e: MouseEvent) => {
-    if (closeOnOverlayClick && e.target === e.currentTarget) {
-      onClose();
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      onClose();
-    }
-  };
-
   return (
-    <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-      onClick={handleOverlayClick}
-      onKeyDown={handleKeyDown}
-      role="dialog"
+    <dialog
+      open
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none border-0 bg-transparent flex items-center justify-center p-4 z-50"
     >
+      {closeOnOverlayClick ? (
+        <button
+          type="button"
+          aria-label="Close modal"
+          tabIndex={-1}
+          onClick={onClose}
+          className="fixed inset-0 bg-black bg-opacity-50 cursor-default"
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 bg-black bg-opacity-50"
+        />
+      )}
       <div
-        className={`bg-white rounded-lg w-full ${maxWidthClasses[maxWidth]} max-h-[90vh] flex flex-col shadow-xl`}
+        className={`relative z-10 bg-white rounded-lg w-full ${maxWidthClasses[maxWidth]} max-h-[90vh] flex flex-col shadow-xl`}
       >
         {/* Fixed Header */}
         <div className="flex justify-between items-center p-6 border-b border-gray-200 flex-shrink-0">
-          <h2 id="modal-title" className="text-xl font-semibold text-gray-900">
+          <h2 id={titleId} className="text-xl font-semibold text-gray-900">
             {title}
           </h2>
           {showCloseButton && (
@@ -87,6 +104,6 @@ export function Modal({
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6">{children}</div>
       </div>
-    </div>
+    </dialog>
   );
 }

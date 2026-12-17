@@ -117,7 +117,9 @@ export function replaceMatchupRecords(records: MatchupRecord[]): void {
     );
   } catch (error) {
     console.error("Error replacing matchup records:", error);
-    throw new Error("Failed to replace matchup records in local storage");
+    throw new Error("Failed to replace matchup records in local storage", {
+      cause: error
+    });
   }
 }
 
@@ -168,7 +170,9 @@ export function saveMatchupRecord(
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   } catch (error) {
     console.error("Error saving matchup record:", error);
-    throw new Error("Failed to save matchup record to local storage");
+    throw new Error("Failed to save matchup record to local storage", {
+      cause: error
+    });
   }
 
   return record;
@@ -187,7 +191,9 @@ export function deleteMatchupRecord(id: string): boolean {
     return true;
   } catch (error) {
     console.error("Error deleting matchup record:", error);
-    throw new Error("Failed to delete matchup record from local storage");
+    throw new Error("Failed to delete matchup record from local storage", {
+      cause: error
+    });
   }
 }
 
@@ -231,7 +237,9 @@ export function updateMatchupRecord(
     return normalizedRecord;
   } catch (error) {
     console.error("Error updating matchup record:", error);
-    throw new Error("Failed to update matchup record in local storage");
+    throw new Error("Failed to update matchup record in local storage", {
+      cause: error
+    });
   }
 }
 
@@ -318,8 +326,8 @@ export function getMatchupChartData(
     opponentArchetypesSet.add(record.opponentArchetype.toLowerCase());
   }
 
-  const userArchetypes = Array.from(userArchetypesSet).sort();
-  const opponentArchetypes = Array.from(opponentArchetypesSet).sort();
+  const userArchetypes = Array.from(userArchetypesSet).toSorted();
+  const opponentArchetypes = Array.from(opponentArchetypesSet).toSorted();
 
   // Archetype label -> the underlying Pokemon fields, read directly off records
   // instead of parsed from the label (label formatting is inconsistent, e.g. legacy data)
