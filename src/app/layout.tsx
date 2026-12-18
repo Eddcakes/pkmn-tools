@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+
 import { ConvexClientProvider } from "../components/ConvexClientProvider";
 import { Navigation } from "../features/Navigation";
+
 import "./globals.css";
 
 export const metadata: Metadata = {

@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
+
 import { Button } from "../components/Button";
 import { ButtonGroup } from "../components/ButtonGroup";
 import { Modal } from "../components/Modal";
@@ -177,8 +178,8 @@ export function EditMatchupRecordModal({
       } else {
         setError("Failed to update record - record not found");
       }
-    } catch (error) {
-      console.error("Error updating matchup record:", error);
+    } catch (err) {
+      console.error("Error updating matchup record:", err);
       setError("Failed to update record. Please try again.");
     } finally {
       setIsSubmitting(false);

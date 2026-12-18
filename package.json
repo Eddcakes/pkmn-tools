@@ -5,13 +5,15 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
-    "start": "npx serve@latest out",
-    "lint": "biome lint .",
-    "lint:hooks": "eslint src --max-warnings=0",
-    "check": "biome check . && npm run lint:hooks",
-    "format": "biome format --write ."
+    "start": "pnpm dlx serve@latest out",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "pnpm lint && pnpm format:check"
   },
   "dependencies": {
+    "@auth/core": "^0.41.3",
     "@base-ui/react": "^1.6.0",
     "@convex-dev/auth": "^0.0.94",
     "@tailwindcss/postcss": "^4.3.3",
@@ -24,14 +26,21 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.5",
     "@types/node": "^26.1.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
-    "@typescript-eslint/parser": "^8.65.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "eslint": "^10.7.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "typescript": "^6.0.3"
+  },
+  "packageManager": "pnpm@10.22.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "sharp"
+    ]
   }
 }

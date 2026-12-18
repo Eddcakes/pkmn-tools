@@ -11,7 +11,9 @@ import {
   useRef,
   useState
 } from "react";
+
 import { POKEMON_SEARCH_ENTRIES } from "@/utils/pokemon";
+
 import { CheckIcon, ChevronIcon, CrossIcon } from "./Icons";
 
 export interface PkmnSelectorOption {
@@ -313,6 +315,7 @@ function VirtualizedList({
     };
   }, [filteredGroups, isGrouped]);
 
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns non-memoizable functions; React Compiler skips optimizing this component
   const virtualizer = useVirtualizer({
     enabled: open,
     count: rows.length,

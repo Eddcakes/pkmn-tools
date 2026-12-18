@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalMutation, query } from "./_generated/server";
 
@@ -59,7 +60,7 @@ function dedupeAndSortCatalog(items: CatalogItem[]): CatalogItem[] {
     deduped.push({ value: normalized, sortOrder: item.sortOrder });
   }
 
-  return deduped.sort((a, b) => a.sortOrder - b.sortOrder);
+  return deduped.toSorted((a, b) => a.sortOrder - b.sortOrder);
 }
 
 async function listCategoryItems(

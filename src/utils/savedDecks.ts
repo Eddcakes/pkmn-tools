@@ -182,7 +182,7 @@ export function getSavedDecks(): SavedDeck[] {
     }
 
     // Sort by updatedAt descending (most recently updated first)
-    return decks.sort(
+    return decks.toSorted(
       (a, b) =>
         new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
@@ -201,7 +201,9 @@ export function replaceSavedDecks(decks: SavedDeck[]): void {
     notifySavedDecksChanged();
   } catch (error) {
     console.error("Error replacing saved decks:", error);
-    throw new Error("Failed to replace saved decks in local storage");
+    throw new Error("Failed to replace saved decks in local storage", {
+      cause: error
+    });
   }
 }
 
@@ -229,7 +231,7 @@ export function saveDeck(
     notifySavedDecksChanged();
   } catch (error) {
     console.error("Error saving deck:", error);
-    throw new Error("Failed to save deck to local storage");
+    throw new Error("Failed to save deck to local storage", { cause: error });
   }
 
   return deck;
@@ -274,7 +276,7 @@ export function updateSavedDeck(
     notifySavedDecksChanged();
   } catch (error) {
     console.error("Error updating deck:", error);
-    throw new Error("Failed to update deck in local storage");
+    throw new Error("Failed to update deck in local storage", { cause: error });
   }
 
   return decks[deckIndex];
@@ -294,7 +296,9 @@ export function deleteSavedDeck(id: string): boolean {
     return true;
   } catch (error) {
     console.error("Error deleting deck:", error);
-    throw new Error("Failed to delete deck from local storage");
+    throw new Error("Failed to delete deck from local storage", {
+      cause: error
+    });
   }
 }
 

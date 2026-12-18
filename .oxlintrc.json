@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "react",
+    "jsx-a11y",
+    "import",
+    "nextjs"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "browser": true,
+    "node": true
+  },
+  "settings": {
+    "react": {
+      "version": "19"
+    }
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "react/unsupported-syntax": "error",
+    "nextjs/no-img-element": "off",
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }]
+  },
+  "overrides": [
+    {
+      "files": ["convex/**"],
+      "rules": {
+        "no-underscore-dangle": ["warn", { "allow": ["_id", "_creationTime"] }]
+      }
+    }
+  ],
+  "ignorePatterns": [
+    ".next",
+    "out",
+    "dist",
+    "build",
+    "convex/_generated",
+    ".vscode"
+  ]
+}

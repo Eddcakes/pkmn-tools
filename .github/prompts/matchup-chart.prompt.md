@@ -24,39 +24,40 @@ description: A prompt file for updating an existing page in a React and TypeScri
 # Outcome
 
 - A matchup chart table that displays the win rates between different archetypes. For example:
-  | | Garde | Pult | Bolt |
-  |-------|-------|------|------|
-  | Garde | 1 | 0.66 | 0.33 |
-  | Pult | 0.33 | 0.66 | 0.33 |
-  | Bolt | 1 | 0.33 | 0.66 |
-  Would be generated from the following records
-  Garde win Garde
-  Garde win Pult
-  Garde loss Bolt
-  Garde win Garde
-  Garde loss Pult
-  Garde loss Bolt
-  Garde win Garde
-  Garde win Pult
-  Garde win Bolt
-  Pult loss Garde
-  Pult win Pult
-  Pult loss Bolt
-  Pult tie Garde
-  Pult win Pult
-  Pult win Bolt
-  Pult win Garde
-  Pult loss Pult
-  Pult tie Bolt
-  Bolt win Garde
-  Bolt loss Pult
-  Bolt win Bolt
-  Bolt win Garde
-  Bolt tie Pult
-  Bolt win Bolt
-  Bolt win Garde
-  Bolt win Pult
-  Bolt loss Bolt
+
+  |                                               | Garde | Pult | Bolt |
+  | --------------------------------------------- | ----- | ---- | ---- |
+  | Garde                                         | 1     | 0.66 | 0.33 |
+  | Pult                                          | 0.33  | 0.66 | 0.33 |
+  | Bolt                                          | 1     | 0.33 | 0.66 |
+  | Would be generated from the following records |
+  | Garde win Garde                               |
+  | Garde win Pult                                |
+  | Garde loss Bolt                               |
+  | Garde win Garde                               |
+  | Garde loss Pult                               |
+  | Garde loss Bolt                               |
+  | Garde win Garde                               |
+  | Garde win Pult                                |
+  | Garde win Bolt                                |
+  | Pult loss Garde                               |
+  | Pult win Pult                                 |
+  | Pult loss Bolt                                |
+  | Pult tie Garde                                |
+  | Pult win Pult                                 |
+  | Pult win Bolt                                 |
+  | Pult win Garde                                |
+  | Pult loss Pult                                |
+  | Pult tie Bolt                                 |
+  | Bolt win Garde                                |
+  | Bolt loss Pult                                |
+  | Bolt win Bolt                                 |
+  | Bolt win Garde                                |
+  | Bolt tie Pult                                 |
+  | Bolt win Bolt                                 |
+  | Bolt win Garde                                |
+  | Bolt win Pult                                 |
+  | Bolt loss Bolt                                |
 
 - The chart should be dynamically generated based on the matchup records stored in the application.
 - The chart should be styled in a similar way to the comparison table page with the highlight differences in win rates using colours (e.g., green for higher win rates, red for lower win rates).

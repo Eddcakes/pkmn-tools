@@ -159,7 +159,9 @@ export function saveMatchupSettings(settings: MatchupSettings): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
   } catch (error) {
     console.error("Error saving matchup settings:", error);
-    throw new Error("Failed to save matchup settings to local storage");
+    throw new Error("Failed to save matchup settings to local storage", {
+      cause: error
+    });
   }
 }
 
