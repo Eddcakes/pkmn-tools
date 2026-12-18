@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from "react";
 
-import type { MatchupChartData } from "../utils/matchupRecords";
+import {
+  isDeckFilterEqual,
+  type MatchupDeckFilters
+} from "@/utils/matchupRecordFilters";
+import type { MatchupChartData } from "@/utils/matchupRecords";
 
 interface MatchupChartProps {
   data: MatchupChartData;
-  onCellClick?: (userArchetype: string, opponentArchetype: string) => void;
-  isCellActive?: (userArchetype: string, opponentArchetype: string) => boolean;
+  activeDeckFilters: MatchupDeckFilters;
+  onToggleCell?: (deck: MatchupDeckFilters, isCurrentlyActive: boolean) => void;
 }
 
 // Colour configuration for win rates
@@ -25,7 +29,6 @@ const SHOW_COUNTS_STORAGE_KEY = "matchup-chart-show-counts";
 
 function getWinRateColorClass(winRate: number): string {
   if (winRate < 0) {
-    // No data
     return "bg-gray-100";
   }
 
@@ -53,13 +56,36 @@ function formatWinRate(winRate: number): string {
   return winRate.toFixed(2);
 }
 
+function resolveCellDeckFilters(
+  archetypePokemon: MatchupChartData["archetypePokemon"],
+  userArchetype: string,
+  opponentArchetype: string
+): MatchupDeckFilters {
+  const user = archetypePokemon.get(userArchetype);
+  const opponent = archetypePokemon.get(opponentArchetype);
+
+  return {
+    userPrimary: user?.primary ?? "",
+    userSecondary: user?.secondary ?? "",
+    opponentPrimary: opponent?.primary ?? "",
+    opponentSecondary: opponent?.secondary ?? ""
+  };
+}
+
 export function MatchupChart({
   data,
-  onCellClick,
-  isCellActive
+  activeDeckFilters,
+  onToggleCell
 }: MatchupChartProps) {
-  const { userArchetypes, opponentArchetypes, matrix, counts, rowTotals } =
-    data;
+  const {
+    userArchetypes,
+    opponentArchetypes,
+    matrix,
+    counts,
+    rowTotals,
+    archetypePokemon
+  } = data;
+
   const [showCounts, setShowCounts] = useState(() => {
     if (typeof window === "undefined") {
       return true;
@@ -212,9 +238,13 @@ export function MatchupChart({
                     const hasData =
                       cellCounts &&
                       cellCounts.wins + cellCounts.losses + cellCounts.ties > 0;
+                    const cellDeck = resolveCellDeckFilters(
+                      archetypePokemon,
+                      userArchetype,
+                      opponentArchetype
+                    );
                     const isActive = Boolean(
-                      hasData &&
-                      isCellActive?.(userArchetype, opponentArchetype)
+                      hasData && isDeckFilterEqual(activeDeckFilters, cellDeck)
                     );
 
                     return (
@@ -227,9 +257,7 @@ export function MatchupChart({
                         {hasData && cellCounts ? (
                           <button
                             type="button"
-                            onClick={() =>
-                              onCellClick?.(userArchetype, opponentArchetype)
-                            }
+                            onClick={() => onToggleCell?.(cellDeck, isActive)}
                             aria-pressed={isActive}
                             aria-label={`${
                               isActive

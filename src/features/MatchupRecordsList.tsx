@@ -1,27 +1,42 @@
-import type { ReactNode, RefObject } from "react";
+"use client";
+
+import type { RefObject } from "react";
+import { useState } from "react";
 
 import { Badge } from "@/components/Badge";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { DeckPokemonBadge } from "@/components/DeckPokemonBadge";
+import type { SelectOption } from "@/components/Select";
+import { MatchupRecordsFilters } from "@/features/MatchupRecordsFilters";
+import { formatDate, formatFileNameFromDateString } from "@/utils/date";
+import type {
+  MatchupPokemonGroups,
+  MatchupRecordFilters
+} from "@/utils/matchupRecordFilters";
+import type { MatchupRecord } from "@/utils/matchupRecords";
 
-import { Button } from "../components/Button";
-import { Card } from "../components/Card";
-import { DeckPokemonBadge } from "../components/DeckPokemonBadge";
-import { formatDate, formatFileNameFromDateString } from "../utils/date";
-import type { MatchupRecord } from "../utils/matchupRecords";
+const INITIAL_VISIBLE_RECORDS = 5;
 
 interface MatchupRecordsListProps {
-  showFilters: boolean;
-  setShowFilters: (value: boolean) => void;
-  filters: ReactNode;
-  records: MatchupRecord[];
+  totalCount: number;
   filteredRecords: MatchupRecord[];
-  displayedRecords: MatchupRecord[];
-  hasMoreRecords: boolean;
-  showAllRecords: boolean;
-  setShowAllRecords: (value: boolean) => void;
-  recordsListRef: RefObject<HTMLDivElement | null>;
+  filters: MatchupRecordFilters;
   hasAnyFilter: boolean;
+  hasAnyDeckFilter: boolean;
+  showFilters: boolean;
+  onShowFiltersChange: (show: boolean) => void;
+  onFilterChange: <K extends keyof MatchupRecordFilters>(
+    key: K,
+    value: string
+  ) => void;
+  onClearDeckFilters: () => void;
+  onClearAllFilters: () => void;
+  pokemonGroups: MatchupPokemonGroups;
+  formatOptions: SelectOption[];
+  latestSetOptions: SelectOption[];
+  recordsListRef: RefObject<HTMLDivElement | null>;
   onEdit: (record: MatchupRecord) => void;
-  onClearFilters: () => void;
 }
 
 function getResultBadgeColour(result: string) {
@@ -38,36 +53,42 @@ function getResultBadgeColour(result: string) {
 }
 
 export function MatchupRecordsList({
-  showFilters,
-  setShowFilters,
-  filters,
-  records,
+  totalCount,
   filteredRecords,
-  displayedRecords,
-  hasMoreRecords,
-  showAllRecords,
-  setShowAllRecords,
-  recordsListRef,
+  filters,
   hasAnyFilter,
-  onEdit,
-  onClearFilters
+  hasAnyDeckFilter,
+  showFilters,
+  onShowFiltersChange,
+  onFilterChange,
+  onClearDeckFilters,
+  onClearAllFilters,
+  pokemonGroups,
+  formatOptions,
+  latestSetOptions,
+  recordsListRef,
+  onEdit
 }: MatchupRecordsListProps) {
+  const [showAllRecords, setShowAllRecords] = useState(false);
+
+  const hasMoreRecords = filteredRecords.length > INITIAL_VISIBLE_RECORDS;
+  const displayedRecords = showAllRecords
+    ? filteredRecords
+    : filteredRecords.slice(0, INITIAL_VISIBLE_RECORDS);
+
   return (
     <Card>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-900">
           Records ({filteredRecords.length}
-          {filteredRecords.length !== records.length
-            ? ` of ${records.length}`
-            : ""}
-          )
+          {filteredRecords.length !== totalCount ? ` of ${totalCount}` : ""})
         </h2>
-        {records.length > 0 && (
+        {totalCount > 0 && (
           <Badge show={hasAnyFilter}>
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setShowFilters(!showFilters)}
+              onClick={() => onShowFiltersChange(!showFilters)}
               aria-label={`${showFilters ? "Hide" : "Show"} filters${
                 hasAnyFilter ? " (active)" : ""
               }`}
@@ -78,11 +99,23 @@ export function MatchupRecordsList({
         )}
       </div>
 
-      {showFilters && records.length > 0 && (
-        <div className="mb-4 pb-4 border-b border-gray-200">{filters}</div>
+      {showFilters && totalCount > 0 && (
+        <div className="mb-4 pb-4 border-b border-gray-200">
+          <MatchupRecordsFilters
+            filters={filters}
+            onFilterChange={onFilterChange}
+            onClearDeckFilters={onClearDeckFilters}
+            onClearAllFilters={onClearAllFilters}
+            hasAnyFilter={hasAnyFilter}
+            hasAnyDeckFilter={hasAnyDeckFilter}
+            pokemonGroups={pokemonGroups}
+            formatOptions={formatOptions}
+            latestSetOptions={latestSetOptions}
+          />
+        </div>
       )}
 
-      {records.length === 0 ? (
+      {totalCount === 0 ? (
         <div className="text-center py-12">
           <p className="text-gray-500 mb-4">No matchup records yet.</p>
           <p className="text-sm text-gray-400">
@@ -94,7 +127,7 @@ export function MatchupRecordsList({
           <p className="text-gray-500 mb-4">
             No records match the selected filters.
           </p>
-          <Button size="sm" variant="secondary" onClick={onClearFilters}>
+          <Button size="sm" variant="secondary" onClick={onClearAllFilters}>
             Clear Filters
           </Button>
         </div>
@@ -176,12 +209,13 @@ export function MatchupRecordsList({
                 size="sm"
                 onClick={() => setShowAllRecords(true)}
               >
-                Show More ({filteredRecords.length - 5} more records)
+                Show More ({filteredRecords.length - INITIAL_VISIBLE_RECORDS}{" "}
+                more records)
               </Button>
             </div>
           )}
 
-          {showAllRecords && (
+          {hasMoreRecords && showAllRecords && (
             <div className="mt-4 text-center">
               <Button
                 variant="secondary"
