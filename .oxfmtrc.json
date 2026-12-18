@@ -4,7 +4,7 @@
   "trailingComma": "none",
   "sortImports": {},
   "ignorePatterns": [
-    "package-lock.json",
+    "pnpm-lock.yaml",
     "convex/_generated",
     ".agents/skills",
     ".claude/skills"

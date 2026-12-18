@@ -19,8 +19,8 @@ Paste your deck list in PTCGL format (e.g., "4 Pikachu ex MEW 123")
 ## Development
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 ## Auth Setup
