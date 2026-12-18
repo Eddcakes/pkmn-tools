@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import {
+  hasAnyDeckFilter,
   isDeckFilterEqual,
   type MatchupDeckFilters
 } from "@/utils/matchupRecordFilters";
@@ -54,6 +55,34 @@ function formatWinRate(winRate: number): string {
     return "-";
   }
   return winRate.toFixed(2);
+}
+
+function resolveUserDeckFilters(
+  archetypePokemon: MatchupChartData["archetypePokemon"],
+  userArchetype: string
+): MatchupDeckFilters {
+  const user = archetypePokemon.get(userArchetype);
+
+  return {
+    userPrimary: user?.primary ?? "",
+    userSecondary: user?.secondary ?? "",
+    opponentPrimary: "",
+    opponentSecondary: ""
+  };
+}
+
+function resolveOpponentDeckFilters(
+  archetypePokemon: MatchupChartData["archetypePokemon"],
+  opponentArchetype: string
+): MatchupDeckFilters {
+  const opponent = archetypePokemon.get(opponentArchetype);
+
+  return {
+    userPrimary: "",
+    userSecondary: "",
+    opponentPrimary: opponent?.primary ?? "",
+    opponentSecondary: opponent?.secondary ?? ""
+  };
 }
 
 function resolveCellDeckFilters(
@@ -199,14 +228,53 @@ export function MatchupChart({
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider border-b border-r border-gray-200 sticky left-0 z-30 bg-gray-50 whitespace-nowrap">
                 Your Deck ▼
               </th>
-              {opponentArchetypes.map((archetype) => (
-                <th
-                  key={archetype}
-                  className="px-4 py-3 text-center text-xs font-medium text-gray-500 capitalize tracking-wider border-b border-gray-200 min-w-25"
-                >
-                  {archetype}
-                </th>
-              ))}
+              {opponentArchetypes.map((archetype) => {
+                const opponentDeck = resolveOpponentDeckFilters(
+                  archetypePokemon,
+                  archetype
+                );
+                const isInteractive = hasAnyDeckFilter(opponentDeck);
+                const isActive =
+                  isInteractive &&
+                  isDeckFilterEqual(activeDeckFilters, opponentDeck);
+
+                return (
+                  <th
+                    key={archetype}
+                    className={`p-0 text-center text-xs capitalize tracking-wider border-b border-gray-200 min-w-25 ${
+                      isActive
+                        ? "bg-blue-50 text-blue-900 font-semibold shadow-[inset_0_3px_0_0_#2563eb]"
+                        : "text-gray-500 font-medium"
+                    }`}
+                  >
+                    {isInteractive ? (
+                      <button
+                        type="button"
+                        onClick={() => onToggleCell?.(opponentDeck, isActive)}
+                        aria-pressed={isActive}
+                        aria-label={`${
+                          isActive
+                            ? "Clear opponent deck filter for"
+                            : "Filter records by opponent deck"
+                        } ${archetype}`}
+                        className="flex w-full h-full items-center justify-center gap-1.5 px-4 py-3 capitalize tracking-wider cursor-pointer hover:bg-blue-50/60"
+                      >
+                        <span>{archetype}</span>
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="text-blue-600 text-[11px] leading-none"
+                          >
+                            ×
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="px-4 py-3">{archetype}</div>
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
@@ -214,19 +282,73 @@ export function MatchupChart({
               const winRates = matrix.get(userArchetype);
               if (!winRates) return null;
 
+              const userDeck = resolveUserDeckFilters(
+                archetypePokemon,
+                userArchetype
+              );
+              const isUserInteractive = hasAnyDeckFilter(userDeck);
+              const isUserActive =
+                isUserInteractive &&
+                isDeckFilterEqual(activeDeckFilters, userDeck);
+
+              const totals = rowTotals.get(userArchetype);
+
               return (
                 <tr
                   key={userArchetype}
                   className={rowIndex % 2 === 0 ? "bg-white" : "bg-gray-50"}
                 >
-                  <td className="px-4 py-3 text-xs font-medium text-gray-900 border-b border-r border-gray-200 sticky left-0 z-20 bg-inherit capitalize tracking-wider">
-                    {userArchetype}
-                    {showCounts && (
-                      <span className="absolute top-1 right-1 text-xs text-gray-500 transition-opacity opacity-100">
-                        {rowTotals.get(userArchetype)?.wins ?? 0}-
-                        {rowTotals.get(userArchetype)?.losses ?? 0}-
-                        {rowTotals.get(userArchetype)?.ties ?? 0}
-                      </span>
+                  <td
+                    className={`p-0 text-xs border-b border-r border-gray-200 sticky left-0 z-20 capitalize tracking-wider ${
+                      isUserActive
+                        ? "bg-blue-50 text-blue-950 font-semibold shadow-[inset_4px_0_0_0_#2563eb]"
+                        : "bg-inherit text-gray-900 font-medium"
+                    }`}
+                  >
+                    {isUserInteractive ? (
+                      <button
+                        type="button"
+                        onClick={() => onToggleCell?.(userDeck, isUserActive)}
+                        aria-pressed={isUserActive}
+                        aria-label={`${
+                          isUserActive
+                            ? "Clear your deck filter for"
+                            : "Filter records by your deck"
+                        } ${userArchetype}`}
+                        className="flex w-full h-full items-center justify-between gap-3 px-4 py-3 text-left capitalize tracking-wider cursor-pointer hover:bg-blue-50/60"
+                      >
+                        <span className="flex flex-col gap-0.5">
+                          <span>{userArchetype}</span>
+                          {showCounts && (
+                            <span
+                              className={`text-[11px] font-normal tabular-nums ${
+                                isUserActive ? "text-blue-700" : "text-gray-500"
+                              }`}
+                            >
+                              {totals?.wins ?? 0}-{totals?.losses ?? 0}-
+                              {totals?.ties ?? 0}
+                            </span>
+                          )}
+                        </span>
+                        {isUserActive && (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium bg-blue-100 text-blue-700"
+                          >
+                            ×
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="flex flex-col gap-0.5 px-4 py-3">
+                        <span>{userArchetype}</span>
+                        {showCounts && (
+                          <span className="text-[11px] font-normal tabular-nums text-gray-500">
+                            {totals?.wins ?? 0}-{totals?.losses ?? 0}-
+                            {totals?.ties ?? 0}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </td>
                   {opponentArchetypes.map((opponentArchetype) => {
