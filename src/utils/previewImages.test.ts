@@ -1,41 +1,47 @@
+import { describe, expect, it } from "vitest";
+
 import {
   getPreviewImageFromDisplayName,
   getPreviewImageUrl,
   isValidCardFormat,
   parseCardIdentifier
-} from "./previewImages";
+} from "@/utils/previewImages";
 
-// Test the utility functions
-console.log("Testing card image utilities:");
+describe("previewImages", () => {
+  it("constructs padded Limitless TCG preview image URLs", () => {
+    expect(getPreviewImageUrl("SVI", "86")).toBe(
+      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_086_R_EN_LG.png"
+    );
+  });
 
-// Test 1: Basic URL generation
-const url1 = getPreviewImageUrl("SVI", "86");
-console.log("URL for SVI 86:", url1);
-// Expected: https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_086_R_EN_LG.png
+  it("parses valid card display names", () => {
+    expect(parseCardIdentifier("Gardevoir ex (SVI 86)")).toEqual({
+      setCode: "SVI",
+      cardNumber: "86"
+    });
+    expect(getPreviewImageFromDisplayName("Gardevoir ex (SVI 86)")).toBe(
+      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_086_R_EN_LG.png"
+    );
+  });
 
-// Test 2: Parse card identifier
-const parsed1 = parseCardIdentifier("Gardevoir ex (SVI 86)");
-console.log("Parsed SVI 86:", parsed1);
-// Expected: { setCode: 'SVI', cardNumber: '86' }
+  it("validates supported and invalid card display formats", () => {
+    const validCards = [
+      "Munkidori (TWM 95)",
+      "Ralts (SVI 84)",
+      "Kirlia (SVI 85)",
+      "Professor's Research (JTG 155)",
+      "Iono (PAL 185)",
+      "Psychic Energy (SVE 13)"
+    ];
 
-// Test 3: Full display name to URL
-const url2 = getPreviewImageFromDisplayName("Gardevoir ex (SVI 86)");
-console.log("Full URL for Gardevoir ex:", url2);
+    for (const card of validCards) {
+      expect(isValidCardFormat(card)).toBe(true);
+      expect(getPreviewImageFromDisplayName(card)).not.toBeNull();
+    }
 
-// Test 4: Test various formats
-const testCards = [
-  "Munkidori (TWM 95)",
-  "Ralts (SVI 84)",
-  "Kirlia (SVI 85)",
-  "Professor's Research (JTG 155)",
-  "Iono (PAL 185)",
-  "Psychic Energy (SVE 13)",
-  "Invalid Card Name",
-  "Another Card (INVALID)"
-];
-
-testCards.forEach((card) => {
-  const isValid = isValidCardFormat(card);
-  const url = getPreviewImageFromDisplayName(card);
-  console.log(`${card}: Valid=${isValid}, URL=${url}`);
+    for (const invalidCard of ["Invalid Card Name", "Another Card (INVALID)"]) {
+      expect(isValidCardFormat(invalidCard)).toBe(false);
+      expect(getPreviewImageFromDisplayName(invalidCard)).toBeNull();
+    }
+  });
 });

@@ -1,70 +1,62 @@
-import { Button } from "../components/Button";
-import {
-  PkmnSelector,
-  type PkmnSelectorGroup
-} from "../components/PkmnSelector";
-import { Select, type SelectOption } from "../components/Select";
+import { Button } from "@/components/Button";
+import { PkmnSelector } from "@/components/PkmnSelector";
+import { Select, type SelectOption } from "@/components/Select";
+import type {
+  MatchupPokemonGroups,
+  MatchupRecordFilters
+} from "@/utils/matchupRecordFilters";
 
 interface MatchupRecordsFiltersProps {
-  userPrimaryPokemonFilter: string;
-  setUserPrimaryPokemonFilter: (value: string) => void;
-  userSecondaryPokemonFilter: string;
-  setUserSecondaryPokemonFilter: (value: string) => void;
-  opponentPrimaryPokemonFilter: string;
-  setOpponentPrimaryPokemonFilter: (value: string) => void;
-  opponentSecondaryPokemonFilter: string;
-  setOpponentSecondaryPokemonFilter: (value: string) => void;
-  formatFilter: string;
-  setFormatFilter: (value: string) => void;
-  latestSetFilter: string;
-  setLatestSetFilter: (value: string) => void;
-  startDateFilter: string;
-  setStartDateFilter: (value: string) => void;
-  endDateFilter: string;
-  setEndDateFilter: (value: string) => void;
-  userPrimaryGroups: PkmnSelectorGroup[];
-  userSecondaryGroups: PkmnSelectorGroup[];
-  opponentPrimaryGroups: PkmnSelectorGroup[];
-  opponentSecondaryGroups: PkmnSelectorGroup[];
+  filters: MatchupRecordFilters;
+  onFilterChange: <K extends keyof MatchupRecordFilters>(
+    key: K,
+    value: string
+  ) => void;
+  onClearDeckFilters: () => void;
+  onClearAllFilters: () => void;
+  hasAnyFilter: boolean;
+  hasAnyDeckFilter: boolean;
+  pokemonGroups: MatchupPokemonGroups;
   formatOptions: SelectOption[];
   latestSetOptions: SelectOption[];
-  hasAnyFilter: boolean;
-  onClearFilters: () => void;
-  hasAnyDeckFilter: boolean;
-  onClearDeckFilters: () => void;
+}
+
+function resolveSelectState(value: string, options: SelectOption[]) {
+  if (!value) {
+    return { value: "", options };
+  }
+
+  const matched = options.find(
+    (option) => option.value.toLowerCase() === value.toLowerCase()
+  );
+  if (matched) {
+    return { value: matched.value, options };
+  }
+
+  // Keep unrecognized or still-loading URL values visible and clearable
+  return {
+    value,
+    options: [{ value, label: value }, ...options]
+  };
 }
 
 export function MatchupRecordsFilters({
-  userPrimaryPokemonFilter,
-  setUserPrimaryPokemonFilter,
-  userSecondaryPokemonFilter,
-  setUserSecondaryPokemonFilter,
-  opponentPrimaryPokemonFilter,
-  setOpponentPrimaryPokemonFilter,
-  opponentSecondaryPokemonFilter,
-  setOpponentSecondaryPokemonFilter,
-  formatFilter,
-  setFormatFilter,
-  latestSetFilter,
-  setLatestSetFilter,
-  startDateFilter,
-  setStartDateFilter,
-  endDateFilter,
-  setEndDateFilter,
-  userPrimaryGroups,
-  userSecondaryGroups,
-  opponentPrimaryGroups,
-  opponentSecondaryGroups,
-  formatOptions,
-  latestSetOptions,
+  filters,
+  onFilterChange,
+  onClearDeckFilters,
+  onClearAllFilters,
   hasAnyFilter,
-  onClearFilters,
   hasAnyDeckFilter,
-  onClearDeckFilters
+  pokemonGroups,
+  formatOptions,
+  latestSetOptions
 }: MatchupRecordsFiltersProps) {
+  const resolvedFormat = resolveSelectState(filters.format, formatOptions);
+  const resolvedLatestSet = resolveSelectState(filters.set, latestSetOptions);
+
   return (
-    <>
-      <div className="col-span-full">
+    <div className="space-y-4">
+      <div>
         <p className="block text-sm font-medium text-gray-700 mb-2">
           Your deck
         </p>
@@ -74,13 +66,9 @@ export function MatchupRecordsFilters({
             name="filterUserPrimaryPokemon"
             label="Filter User Primary Pokemon"
             hideLabel
-            value={userPrimaryPokemonFilter}
-            onChange={(value, name) => {
-              if (name === "filterUserPrimaryPokemon") {
-                setUserPrimaryPokemonFilter(value);
-              }
-            }}
-            groups={userPrimaryGroups}
+            value={filters.userPrimary}
+            onChange={(value) => onFilterChange("userPrimary", value)}
+            groups={pokemonGroups.userPrimary}
             placeholder="Filter primary Pokemon"
           />
 
@@ -89,19 +77,15 @@ export function MatchupRecordsFilters({
             name="filterUserSecondaryPokemon"
             label="Filter User Secondary Pokemon"
             hideLabel
-            value={userSecondaryPokemonFilter}
-            onChange={(value, name) => {
-              if (name === "filterUserSecondaryPokemon") {
-                setUserSecondaryPokemonFilter(value);
-              }
-            }}
-            groups={userSecondaryGroups}
+            value={filters.userSecondary}
+            onChange={(value) => onFilterChange("userSecondary", value)}
+            groups={pokemonGroups.userSecondary}
             placeholder="Filter secondary Pokemon"
           />
         </div>
       </div>
 
-      <div className="col-span-full">
+      <div>
         <p className="block text-sm font-medium text-gray-700 mb-2">
           Opponent Deck
         </p>
@@ -111,13 +95,9 @@ export function MatchupRecordsFilters({
             name="filterOpponentPrimaryPokemon"
             label="Filter Opponent Primary Pokemon"
             hideLabel
-            value={opponentPrimaryPokemonFilter}
-            onChange={(value, name) => {
-              if (name === "filterOpponentPrimaryPokemon") {
-                setOpponentPrimaryPokemonFilter(value);
-              }
-            }}
-            groups={opponentPrimaryGroups}
+            value={filters.opponentPrimary}
+            onChange={(value) => onFilterChange("opponentPrimary", value)}
+            groups={pokemonGroups.opponentPrimary}
             placeholder="Filter primary Pokemon"
           />
 
@@ -126,27 +106,23 @@ export function MatchupRecordsFilters({
             name="filterOpponentSecondaryPokemon"
             label="Filter Opponent Secondary Pokemon"
             hideLabel
-            value={opponentSecondaryPokemonFilter}
-            onChange={(value, name) => {
-              if (name === "filterOpponentSecondaryPokemon") {
-                setOpponentSecondaryPokemonFilter(value);
-              }
-            }}
-            groups={opponentSecondaryGroups}
+            value={filters.opponentSecondary}
+            onChange={(value) => onFilterChange("opponentSecondary", value)}
+            groups={pokemonGroups.opponentSecondary}
             placeholder="Filter secondary Pokemon"
           />
         </div>
       </div>
 
       {hasAnyDeckFilter && (
-        <div className="col-span-full mt-2">
+        <div>
           <Button size="sm" variant="secondary" onClick={onClearDeckFilters}>
             Clear Deck Filters
           </Button>
         </div>
       )}
 
-      <div className="col-span-full">
+      <div>
         <p className="block text-sm font-medium text-gray-700 mb-2">
           Meta and date
         </p>
@@ -154,21 +130,22 @@ export function MatchupRecordsFilters({
           <Select
             id="filter-format"
             label="Filter Format"
-            value={formatFilter}
-            onChange={setFormatFilter}
-            options={formatOptions}
+            value={resolvedFormat.value}
+            onChange={(value) => onFilterChange("format", value)}
+            options={resolvedFormat.options}
             placeholder="Select Format"
           />
 
           <Select
             id="filter-latest-set"
             label="Filter Latest Set"
-            value={latestSetFilter}
-            onChange={setLatestSetFilter}
-            options={latestSetOptions}
+            value={resolvedLatestSet.value}
+            onChange={(value) => onFilterChange("set", value)}
+            options={resolvedLatestSet.options}
             placeholder="Select Latest Set"
           />
         </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label
@@ -180,9 +157,9 @@ export function MatchupRecordsFilters({
             <input
               id="filter-start-date"
               type="date"
-              value={startDateFilter}
-              onChange={(event) => setStartDateFilter(event.target.value)}
-              max={endDateFilter || undefined}
+              value={filters.from}
+              onChange={(event) => onFilterChange("from", event.target.value)}
+              max={filters.to || undefined}
               className="w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-transparent focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -197,9 +174,9 @@ export function MatchupRecordsFilters({
             <input
               id="filter-end-date"
               type="date"
-              value={endDateFilter}
-              onChange={(event) => setEndDateFilter(event.target.value)}
-              min={startDateFilter || undefined}
+              value={filters.to}
+              onChange={(event) => onFilterChange("to", event.target.value)}
+              min={filters.from || undefined}
               className="w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-transparent focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -207,12 +184,12 @@ export function MatchupRecordsFilters({
       </div>
 
       {hasAnyFilter && (
-        <div className="col-span-full mt-2">
-          <Button size="sm" variant="secondary" onClick={onClearFilters}>
+        <div>
+          <Button size="sm" variant="secondary" onClick={onClearAllFilters}>
             Clear All Filters
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
