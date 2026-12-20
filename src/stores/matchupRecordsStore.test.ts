@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  createMatchupRecordsStore,
+  MATCHUP_RECORDS_STORAGE_KEY,
+  type MatchupRecordRemoteAdapter
+} from "@/stores/matchupRecordsStore";
+import { createMemoryStorage } from "@/stores/reactiveStorage";
+import type { MatchupRecord } from "@/utils/matchupRecords";
+
+describe("matchupRecordsStore", () => {
+  it("normalizes legacy records on read without mutating storage", () => {
+    const rawLegacy = JSON.stringify([
+      {
+        id: "legacy-1",
+        userArchetype: "Charizard + Pidgeot",
+        opponentArchetype: "Dragapult",
+        result: "win",
+        createdAt: "2026-08-01T10:00:00.000Z"
+      }
+    ]);
+    const storage = createMemoryStorage({
+      [MATCHUP_RECORDS_STORAGE_KEY]: rawLegacy
+    });
+    const setItemSpy = vi.spyOn(storage, "setItem");
+
+    const store = createMatchupRecordsStore({ storage });
+    const records = store.getSnapshot();
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      id: "legacy-1",
+      userPrimaryPokemon: "charizard",
+      userSecondaryPokemon: "pidgeot",
+      opponentPrimaryPokemon: "dragapult",
+      updatedAt: "2026-08-01T10:00:00.000Z"
+    });
+    expect(setItemSpy).not.toHaveBeenCalled();
+  });
+
+  it("supports local-only create, update, remove, and replaceAll while notifying subscribers", async () => {
+    const storage = createMemoryStorage();
+    let tick = 0;
+    const store = createMatchupRecordsStore({
+      storage,
+      now: () => `2026-08-10T10:00:0${tick++}.000Z`,
+      generateId: () => "rec-1"
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+
+    const created = await store.create({
+      userArchetype: "dragapult + dusknoir",
+      opponentArchetype: "charizard",
+      result: "win",
+      format: " H-on ",
+      latestSet: " PBL ",
+      notes: " close game "
+    });
+
+    expect(created).toMatchObject({
+      id: "rec-1",
+      userPrimaryPokemon: "dragapult",
+      userSecondaryPokemon: "dusknoir",
+      opponentPrimaryPokemon: "charizard",
+      format: "H-on",
+      latestSet: "PBL",
+      notes: "close game"
+    });
+    expect(store.getSnapshot()).toHaveLength(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    const updated = await store.update("rec-1", { result: "loss" });
+    expect(updated?.result).toBe("loss");
+    expect(updated?.createdAt).toBe(created.createdAt);
+    expect(store.getSnapshot()[0]?.result).toBe("loss");
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    const deleted = await store.remove("rec-1");
+    expect(deleted).toBe(true);
+    expect(store.getSnapshot()).toEqual([]);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    store.replaceAll([created]);
+    expect(store.getSnapshot()).toHaveLength(1);
+    expect(listener).toHaveBeenCalledTimes(4);
+
+    unsubscribe();
+  });
+
+  it("mirrors authenticated writes and rolls back local cache when remote upsert fails", async () => {
+    const storage = createMemoryStorage();
+    const store = createMatchupRecordsStore({
+      storage,
+      now: () => "2026-08-10T10:00:00.000Z",
+      generateId: () => "rec-fail"
+    });
+
+    const remote: MatchupRecordRemoteAdapter = {
+      upsert: vi.fn().mockRejectedValue(new Error("Convex offline")),
+      update: vi.fn(),
+      remove: vi.fn()
+    };
+
+    await expect(
+      store.create(
+        {
+          userArchetype: "gardevoir",
+          opponentArchetype: "charizard",
+          result: "win"
+        },
+        remote
+      )
+    ).rejects.toThrow("Convex offline");
+
+    expect(store.getSnapshot()).toEqual([]);
+    expect(storage.getItem(MATCHUP_RECORDS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("updates a Convex-only record absent from local storage with normalized slots and rolls back on failure", async () => {
+    const storage = createMemoryStorage();
+    const store = createMatchupRecordsStore({
+      storage,
+      now: () => "2026-08-12T12:00:00.000Z"
+    });
+
+    const convexOnlyRecord: MatchupRecord = {
+      id: "remote-only-1",
+      userArchetype: "dragapult",
+      opponentArchetype: "charizard",
+      userPrimaryPokemon: "dragapult",
+      opponentPrimaryPokemon: "charizard",
+      result: "win",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-01T00:00:00.000Z"
+    };
+
+    const okRemote: MatchupRecordRemoteAdapter = {
+      upsert: vi.fn(),
+      update: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn()
+    };
+
+    const updated = await store.update(
+      "remote-only-1",
+      {
+        userArchetype: "dragapult + dusknoir",
+        userPrimaryPokemon: "dragapult",
+        userSecondaryPokemon: "dusknoir",
+        result: "tie"
+      },
+      okRemote,
+      convexOnlyRecord
+    );
+
+    expect(updated).toMatchObject({
+      id: "remote-only-1",
+      userSecondaryPokemon: "dusknoir",
+      result: "tie"
+    });
+    expect(okRemote.update).toHaveBeenCalledWith(
+      "remote-only-1",
+      expect.objectContaining({
+        userPrimaryPokemon: "dragapult",
+        userSecondaryPokemon: "dusknoir",
+        result: "tie",
+        updatedAt: "2026-08-12T12:00:00.000Z"
+      })
+    );
+    expect(store.getSnapshot()).toHaveLength(1);
+
+    const failingRemote: MatchupRecordRemoteAdapter = {
+      upsert: vi.fn(),
+      update: vi.fn().mockRejectedValue(new Error("Write rejected")),
+      remove: vi.fn().mockRejectedValue(new Error("Delete rejected"))
+    };
+
+    await expect(
+      store.update(
+        "remote-only-1",
+        { result: "loss" },
+        failingRemote,
+        updated ?? undefined
+      )
+    ).rejects.toThrow("Write rejected");
+    expect(store.getSnapshot()[0]?.result).toBe("tie");
+
+    await expect(store.remove("remote-only-1", failingRemote)).rejects.toThrow(
+      "Delete rejected"
+    );
+    expect(store.getSnapshot()).toHaveLength(1);
+  });
+});

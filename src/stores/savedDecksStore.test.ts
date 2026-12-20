@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createMemoryStorage } from "@/stores/reactiveStorage";
+import {
+  createSavedDecksStore,
+  SAVED_DECKS_STORAGE_KEY,
+  type SavedDeck,
+  type SavedDeckRemoteAdapter
+} from "@/stores/savedDecksStore";
+
+describe("savedDecksStore", () => {
+  it("normalizes legacy archetype arrays on read without writing to storage and sorts newest first", () => {
+    const storage = createMemoryStorage({
+      [SAVED_DECKS_STORAGE_KEY]: JSON.stringify([
+        {
+          id: "older",
+          label: "Zard",
+          deckList: "4 Charmander SVI 4",
+          archetype: ["Charizard", "Pidgeot"],
+          createdAt: "2026-08-01T00:00:00.000Z",
+          updatedAt: "2026-08-01T00:00:00.000Z"
+        },
+        {
+          id: "newer",
+          label: "Pult",
+          deckList: "4 Dreepy TWM 128",
+          primaryPokemon: "dragapult",
+          createdAt: "2026-08-05T00:00:00.000Z",
+          updatedAt: "2026-08-05T00:00:00.000Z"
+        }
+      ])
+    });
+    const setItemSpy = vi.spyOn(storage, "setItem");
+
+    const store = createSavedDecksStore({ storage });
+    const decks = store.getSnapshot();
+
+    expect(decks.map((d) => d.id)).toEqual(["newer", "older"]);
+    expect(decks[1]).toMatchObject({
+      primaryPokemon: "charizard",
+      secondaryPokemon: "pidgeot"
+    });
+    expect(setItemSpy).not.toHaveBeenCalled();
+  });
+
+  it("supports creating, editing Convex-only decks, clearing secondaryPokemon, and rolling back on failure", async () => {
+    const storage = createMemoryStorage();
+    const store = createSavedDecksStore({
+      storage,
+      now: () => "2026-08-10T10:00:00.000Z",
+      generateId: () => "deck-1"
+    });
+
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    const remote: SavedDeckRemoteAdapter = {
+      upsert: vi.fn().mockResolvedValue(undefined),
+      update: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn().mockResolvedValue(undefined)
+    };
+
+    const created = await store.create(
+      {
+        label: " Dragapult List ",
+        deckList: " 4 Dreepy TWM 128 ",
+        primaryPokemon: " dragapult ",
+        secondaryPokemon: " dusknoir "
+      },
+      remote
+    );
+
+    expect(created).toMatchObject({
+      id: "deck-1",
+      label: "Dragapult List",
+      deckList: "4 Dreepy TWM 128",
+      primaryPokemon: "dragapult",
+      secondaryPokemon: "dusknoir"
+    });
+    expect(remote.upsert).toHaveBeenCalledWith(created);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    const convexOnlyDeck: SavedDeck = {
+      id: "remote-deck-2",
+      label: "Old Name",
+      deckList: "4 Ralts SVI 84",
+      primaryPokemon: "gardevoir",
+      secondaryPokemon: "munkidori",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-01T00:00:00.000Z"
+    };
+
+    const updated = await store.update(
+      "remote-deck-2",
+      {
+        label: "Pure Gardevoir",
+        deckList: "4 Ralts SVI 84",
+        primaryPokemon: "gardevoir",
+        secondaryPokemon: null
+      },
+      remote,
+      convexOnlyDeck
+    );
+
+    expect(updated?.secondaryPokemon).toBeUndefined();
+    expect(remote.update).toHaveBeenCalledWith(
+      "remote-deck-2",
+      expect.objectContaining({
+        label: "Pure Gardevoir",
+        primaryPokemon: "gardevoir",
+        secondaryPokemon: undefined,
+        hasSecondaryPokemonUpdate: true
+      })
+    );
+
+    const failingRemote: SavedDeckRemoteAdapter = {
+      upsert: vi.fn().mockRejectedValue(new Error("Boom")),
+      update: vi.fn().mockRejectedValue(new Error("Boom")),
+      remove: vi.fn().mockRejectedValue(new Error("Boom"))
+    };
+
+    await expect(store.remove("deck-1", failingRemote)).rejects.toThrow("Boom");
+    expect(store.getSnapshot().some((d) => d.id === "deck-1")).toBe(true);
+  });
+});

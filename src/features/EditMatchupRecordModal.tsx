@@ -1,6 +1,8 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 
+import type { UpdateMatchupRecordInput } from "@/stores/matchupRecordsStore";
+
 import { Button } from "../components/Button";
 import { ButtonGroup } from "../components/ButtonGroup";
 import { Modal } from "../components/Modal";
@@ -14,8 +16,7 @@ import { resolvePokemonSlots } from "../utils/archetypePokemon";
 import {
   MATCHUP_RESULT_OPTIONS,
   type MatchupRecord,
-  type MatchupResult,
-  updateMatchupRecord
+  type MatchupResult
 } from "../utils/matchupRecords";
 
 interface EditMatchupRecordModalProps {
@@ -29,10 +30,10 @@ interface EditMatchupRecordModalProps {
   opponentSecondaryGroups: PkmnSelectorGroup[];
   formatOptions: string[];
   latestSetOptions: string[];
-  onUpdateRecord?: (
+  onUpdateRecord: (
     id: string,
-    updates: Partial<Omit<MatchupRecord, "id" | "createdAt">>
-  ) => Promise<unknown>;
+    updates: UpdateMatchupRecordInput
+  ) => Promise<MatchupRecord | null>;
   onDeleteRecord?: (id: string) => Promise<boolean>;
 }
 
@@ -164,13 +165,7 @@ export function EditMatchupRecordModal({
         result,
         notes: notes.trim() || undefined
       };
-      let updatedRecord: MatchupRecord | boolean | null;
-      if (onUpdateRecord) {
-        await onUpdateRecord(record.id, updates);
-        updatedRecord = true;
-      } else {
-        updatedRecord = updateMatchupRecord(record.id, updates);
-      }
+      const updatedRecord = await onUpdateRecord(record.id, updates);
 
       if (updatedRecord) {
         onUpdated();

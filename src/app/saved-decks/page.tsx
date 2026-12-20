@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import { Alert } from "@/components/Alert";
 import { DeckPokemonBadge } from "@/components/DeckPokemonBadge";
+import type { SavedDeck } from "@/stores/savedDecksStore";
+import { exportDeckToClipboard } from "@/utils/clipboard";
 
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { EditDeckModal } from "../../features/EditDeckModal";
 import { ImportDeckModal } from "../../features/ImportDeckModal";
 import { useSavedDecks } from "../../hooks/useSavedDecks";
-import { exportDeckToClipboard, type SavedDeck } from "../../utils/savedDecks";
 
 export default function SavedDecksPage() {
   const {

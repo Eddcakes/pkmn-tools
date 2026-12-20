@@ -2,13 +2,13 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 
 import { Alert } from "@/components/Alert";
+import type { MatchupSettings } from "@/stores/matchupSettingsStore";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
 import { Select } from "../components/Select";
 import { useMatchupCatalog } from "../hooks/useMatchupCatalog";
-import type { MatchupSettings } from "../utils/matchupSettings";
 
 interface MatchupSettingsModalProps {
   isOpen: boolean;
