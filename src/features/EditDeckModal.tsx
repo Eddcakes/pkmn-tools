@@ -1,25 +1,23 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 
+import type { SavedDeck, UpdateSavedDeckInput } from "@/stores/savedDecksStore";
+
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
 import { PkmnSelector } from "../components/PkmnSelector";
 import { resolvePokemonSlots } from "../utils/archetypePokemon";
-import { type SavedDeck, updateSavedDeck } from "../utils/savedDecks";
 
 interface EditDeckModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdated: () => void;
   deck: SavedDeck | null;
-  onUpdateDeck?: (
+  onUpdateDeck: (
     id: string,
-    label: string,
-    deckList: string,
-    primaryPokemon?: string | null,
-    secondaryPokemon?: string | null
-  ) => Promise<unknown>;
+    updates: UpdateSavedDeckInput
+  ) => Promise<SavedDeck | null>;
 }
 
 export function EditDeckModal({
@@ -85,25 +83,12 @@ export function EditDeckModal({
     setError("");
 
     try {
-      let updatedDeck: SavedDeck | boolean | null;
-      if (onUpdateDeck) {
-        await onUpdateDeck(
-          deck.id,
-          label.trim(),
-          deckList.trim(),
-          primaryPokemon.trim(),
-          secondaryPokemon.trim() || null
-        );
-        updatedDeck = true;
-      } else {
-        updatedDeck = updateSavedDeck(
-          deck.id,
-          label.trim(),
-          deckList.trim(),
-          primaryPokemon.trim(),
-          secondaryPokemon.trim() || null
-        );
-      }
+      const updatedDeck = await onUpdateDeck(deck.id, {
+        label: label.trim(),
+        deckList: deckList.trim(),
+        primaryPokemon: primaryPokemon.trim(),
+        secondaryPokemon: secondaryPokemon.trim() || null
+      });
       if (updatedDeck) {
         onUpdated();
         onClose();

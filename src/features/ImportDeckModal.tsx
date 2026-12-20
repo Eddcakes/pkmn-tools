@@ -1,21 +1,17 @@
 import { useState } from "react";
 
+import type { CreateSavedDeckInput, SavedDeck } from "@/stores/savedDecksStore";
+
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
 import { PkmnSelector } from "../components/PkmnSelector";
-import { saveDeck } from "../utils/savedDecks";
 
 interface ImportDeckModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImported?: () => void;
-  onSaveDeck?: (
-    label: string,
-    deckList: string,
-    primaryPokemon?: string,
-    secondaryPokemon?: string
-  ) => Promise<unknown>;
+  onSaveDeck: (input: CreateSavedDeckInput) => Promise<SavedDeck>;
 }
 
 export function ImportDeckModal({
@@ -64,21 +60,12 @@ export function ImportDeckModal({
     setError("");
 
     try {
-      if (onSaveDeck) {
-        await onSaveDeck(
-          label.trim(),
-          deckList.trim(),
-          primaryPokemon.trim(),
-          secondaryPokemon.trim() || undefined
-        );
-      } else {
-        saveDeck(
-          label.trim(),
-          deckList.trim(),
-          primaryPokemon.trim(),
-          secondaryPokemon.trim() || undefined
-        );
-      }
+      await onSaveDeck({
+        label: label.trim(),
+        deckList: deckList.trim(),
+        primaryPokemon: primaryPokemon.trim(),
+        secondaryPokemon: secondaryPokemon.trim() || undefined
+      });
       onImported?.();
       onClose();
     } catch (err) {

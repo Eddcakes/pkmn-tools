@@ -1,10 +1,13 @@
+"use client";
+
 import { useState } from "react";
+
+import { useSavedDecks } from "@/hooks/useSavedDecks";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
 import { PkmnSelector } from "../components/PkmnSelector";
-import { saveDeck } from "../utils/savedDecks";
 
 interface SaveDeckModalProps {
   isOpen: boolean;
@@ -25,6 +28,7 @@ export function SaveDeckModal({
   primaryPokemon: initialPrimaryPokemon = "",
   secondaryPokemon: initialSecondaryPokemon = ""
 }: SaveDeckModalProps) {
+  const { saveDeck } = useSavedDecks();
   const [label, setLabel] = useState(initialLabel);
   const [primaryPokemon, setPrimaryPokemon] = useState(initialPrimaryPokemon);
   const [secondaryPokemon, setSecondaryPokemon] = useState(
@@ -66,12 +70,12 @@ export function SaveDeckModal({
     setError("");
 
     try {
-      saveDeck(
-        label.trim(),
+      await saveDeck({
+        label: label.trim(),
         deckList,
-        primaryPokemon.trim(),
-        secondaryPokemon.trim() || undefined
-      );
+        primaryPokemon: primaryPokemon.trim(),
+        secondaryPokemon: secondaryPokemon.trim() || undefined
+      });
       onSaved?.();
       onClose();
     } catch (err) {

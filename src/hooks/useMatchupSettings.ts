@@ -1,50 +1,16 @@
 "use client";
 
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+
+import {
+  type MatchupSettings,
+  type MatchupSettingsRemoteAdapter,
+  matchupSettingsStore,
+  normalizeMatchupSettings
+} from "@/stores/matchupSettingsStore";
 
 import { api } from "../../convex/_generated/api";
-import {
-  getMatchupSettings as lsGet,
-  saveMatchupSettings as lsSave,
-  type MatchupSettings
-} from "../utils/matchupSettings";
-
-const DEFAULT_SETTINGS_SNAPSHOT: MatchupSettings = {
-  useRecentArchetypes: true,
-  useFavouriteArchetypes: false,
-  recentArchetypes: [],
-  favouriteArchetypes: [],
-  customArchetypes: "",
-  defaultFormat: undefined,
-  defaultSet: undefined,
-  recentUserPrimary: [],
-  recentUserSecondary: [],
-  recentOpponentPrimary: [],
-  recentOpponentSecondary: []
-};
-
-let cachedLocalSettingsRaw: string | null | undefined;
-let cachedLocalSettingsSnapshot: MatchupSettings = DEFAULT_SETTINGS_SNAPSHOT;
-
-const getLocalSettingsSnapshot = (): MatchupSettings => {
-  if (typeof window === "undefined") {
-    return DEFAULT_SETTINGS_SNAPSHOT;
-  }
-
-  const raw = window.localStorage.getItem("pokemon-matchup-settings");
-  if (raw === cachedLocalSettingsRaw) {
-    return cachedLocalSettingsSnapshot;
-  }
-
-  cachedLocalSettingsRaw = raw;
-  cachedLocalSettingsSnapshot = lsGet();
-  return cachedLocalSettingsSnapshot;
-};
-
-const getServerSettingsSnapshot = () => DEFAULT_SETTINGS_SNAPSHOT;
-
-const subscribeToSettingsStore = () => () => {};
 
 export function useMatchupSettings() {
   const { isAuthenticated } = useConvexAuth();
@@ -56,56 +22,60 @@ export function useMatchupSettings() {
 
   const convexUpsert = useMutation(api.matchupSettings.upsert);
 
-  const localSettingsSnapshot = useSyncExternalStore(
-    subscribeToSettingsStore,
-    getLocalSettingsSnapshot,
-    getServerSettingsSnapshot
+  const localSettings = useSyncExternalStore(
+    matchupSettingsStore.subscribe,
+    matchupSettingsStore.getSnapshot,
+    matchupSettingsStore.getServerSnapshot
   );
-  const [localSettingsOverride, setLocalSettingsOverride] =
-    useState<MatchupSettings | null>(null);
-  const localSettingsFallback = localSettingsOverride ?? localSettingsSnapshot;
 
-  const settings: MatchupSettings =
-    // For authenticated users: prefer Convex data, fall back to localStorage while loading
-    isAuthenticated && convexSettings !== undefined && convexSettings !== null
-      ? {
-          ...localSettingsFallback,
-          defaultFormat:
-            convexSettings.defaultFormat ?? localSettingsFallback.defaultFormat,
-          defaultSet:
-            convexSettings.defaultSet ?? localSettingsFallback.defaultSet,
-          recentUserPrimary:
-            convexSettings.recentUserPrimary ??
-            localSettingsFallback.recentUserPrimary,
-          recentUserSecondary:
-            convexSettings.recentUserSecondary ??
-            localSettingsFallback.recentUserSecondary,
-          recentOpponentPrimary:
-            convexSettings.recentOpponentPrimary ??
-            localSettingsFallback.recentOpponentPrimary,
-          recentOpponentSecondary:
-            convexSettings.recentOpponentSecondary ??
-            localSettingsFallback.recentOpponentSecondary
-        }
-      : // For unauthenticated users or while Convex is loading: use localStorage
-        localSettingsFallback;
+  const settings = useMemo<MatchupSettings>(
+    () =>
+      isAuthenticated && convexSettings !== undefined && convexSettings !== null
+        ? normalizeMatchupSettings({
+            defaultFormat:
+              convexSettings.defaultFormat ?? localSettings.defaultFormat,
+            defaultSet: convexSettings.defaultSet ?? localSettings.defaultSet,
+            recentUserPrimary:
+              convexSettings.recentUserPrimary ??
+              localSettings.recentUserPrimary,
+            recentUserSecondary:
+              convexSettings.recentUserSecondary ??
+              localSettings.recentUserSecondary,
+            recentOpponentPrimary:
+              convexSettings.recentOpponentPrimary ??
+              localSettings.recentOpponentPrimary,
+            recentOpponentSecondary:
+              convexSettings.recentOpponentSecondary ??
+              localSettings.recentOpponentSecondary
+          })
+        : localSettings,
+    [isAuthenticated, convexSettings, localSettings]
+  );
+
+  const remoteAdapter = useMemo<MatchupSettingsRemoteAdapter | undefined>(
+    () =>
+      isAuthenticated
+        ? {
+            upsert: async (nextSettings) => {
+              await convexUpsert({
+                defaultFormat: nextSettings.defaultFormat,
+                defaultSet: nextSettings.defaultSet,
+                recentUserPrimary: nextSettings.recentUserPrimary,
+                recentUserSecondary: nextSettings.recentUserSecondary,
+                recentOpponentPrimary: nextSettings.recentOpponentPrimary,
+                recentOpponentSecondary: nextSettings.recentOpponentSecondary
+              });
+            }
+          }
+        : undefined,
+    [isAuthenticated, convexUpsert]
+  );
 
   const saveSettings = useCallback(
-    async (newSettings: MatchupSettings) => {
-      lsSave(newSettings);
-      setLocalSettingsOverride(newSettings);
-      if (isAuthenticated) {
-        await convexUpsert({
-          defaultFormat: newSettings.defaultFormat,
-          defaultSet: newSettings.defaultSet,
-          recentUserPrimary: newSettings.recentUserPrimary,
-          recentUserSecondary: newSettings.recentUserSecondary,
-          recentOpponentPrimary: newSettings.recentOpponentPrimary,
-          recentOpponentSecondary: newSettings.recentOpponentSecondary
-        });
-      }
+    async (nextSettings: MatchupSettings): Promise<void> => {
+      await matchupSettingsStore.save(nextSettings, remoteAdapter);
     },
-    [isAuthenticated, convexUpsert]
+    [remoteAdapter]
   );
 
   return {

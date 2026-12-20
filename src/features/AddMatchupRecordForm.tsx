@@ -11,16 +11,16 @@ import { IconButton } from "@/components/IconButton";
 import { CogIcon } from "@/components/Icons";
 import { PkmnSelector } from "@/components/PkmnSelector";
 import { Select, type SelectOption } from "@/components/Select";
+import type { CreateMatchupRecordInput } from "@/stores/matchupRecordsStore";
+import {
+  type MatchupSettings,
+  updateRecentPokemonSettings
+} from "@/stores/matchupSettingsStore";
 import {
   type MatchupPokemonGroups,
   normalizePokemonValue
 } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
-import {
-  addRecentArchetype,
-  type MatchupSettings,
-  updateRecentPokemonSettings
-} from "@/utils/matchupSettings";
 
 const RESULT_BUTTON_OPTIONS: ButtonGroupOption<MatchupResult>[] = [
   { value: "win", label: "W", ariaLabel: "Win" },
@@ -49,18 +49,7 @@ interface AddMatchupRecordFormProps {
   pokemonGroups: MatchupPokemonGroups;
   formatOptions: SelectOption[];
   latestSetOptions: SelectOption[];
-  onSaveRecord: (
-    userArchetype: string,
-    opponentArchetype: string,
-    result: MatchupResult,
-    userPrimaryPokemon?: string,
-    userSecondaryPokemon?: string,
-    opponentPrimaryPokemon?: string,
-    opponentSecondaryPokemon?: string,
-    latestSet?: string,
-    notes?: string,
-    format?: string
-  ) => Promise<MatchupRecord>;
+  onSaveRecord: (input: CreateMatchupRecordInput) => Promise<MatchupRecord>;
   onSaveSettings: (settings: MatchupSettings) => Promise<void>;
   onOpenSettings: () => void;
   onRecordSaved: () => void;
@@ -138,23 +127,18 @@ export function AddMatchupRecordForm({
     setSuccessMessage("");
 
     try {
-      await onSaveRecord(
+      await onSaveRecord({
         userArchetype,
         opponentArchetype,
         result,
-        userPrimaryPokemon || undefined,
-        userSecondaryPokemon || undefined,
-        opponentPrimaryPokemon || undefined,
-        opponentSecondaryPokemon || undefined,
-        selectedLatestSetValue.trim() || undefined,
-        notes.trim() || undefined,
-        selectedFormatValue.trim() || undefined
-      );
-
-      addRecentArchetype(userArchetype);
-      if (userArchetype.toLowerCase() !== opponentArchetype.toLowerCase()) {
-        addRecentArchetype(opponentArchetype);
-      }
+        userPrimaryPokemon: userPrimaryPokemon || undefined,
+        userSecondaryPokemon: userSecondaryPokemon || undefined,
+        opponentPrimaryPokemon: opponentPrimaryPokemon || undefined,
+        opponentSecondaryPokemon: opponentSecondaryPokemon || undefined,
+        format: selectedFormatValue.trim() || undefined,
+        latestSet: selectedLatestSetValue.trim() || undefined,
+        notes: notes.trim() || undefined
+      });
 
       const settingsWithRecentPokemon = updateRecentPokemonSettings(settings, {
         userPrimary: userPrimaryPokemon,

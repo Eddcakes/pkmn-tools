@@ -3,13 +3,13 @@
 import { useState } from "react";
 
 import { Alert, Card, Link } from "@/components";
+import type { SavedDeck } from "@/stores/savedDecksStore";
 
 import { Button } from "../../components/Button";
 import { PkmnSelector } from "../../components/PkmnSelector";
 import { ComparisonTable } from "../../features/ComparisonTable";
 import { LoadDeckModal } from "../../features/LoadDeckModal";
 import { SaveDeckModal } from "../../features/SaveDeckModal";
-import type { SavedDeck } from "../../utils/savedDecks";
 
 const MAX_DECKS = 6;
 
