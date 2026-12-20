@@ -5,7 +5,7 @@ import {
   normalizeOptionalFormatAndSet,
   normalizeOptionalFormatAndSetFromSnapshot
 } from "./matchupCatalog";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 
 const MAX_MATCHUP_RECORDS = 1000;
 
@@ -207,28 +207,5 @@ export const remove = mutation({
     if (!existing) return;
 
     await ctx.db.delete(existing._id);
-  }
-});
-
-export const stripLegacyArchetypeFields = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const records = await ctx.db.query("matchupRecords").collect();
-    let updated = 0;
-
-    for (const record of records) {
-      if (
-        record.userArchetype !== undefined ||
-        record.opponentArchetype !== undefined
-      ) {
-        await ctx.db.patch(record._id, {
-          userArchetype: undefined,
-          opponentArchetype: undefined
-        });
-        updated += 1;
-      }
-    }
-
-    return { total: records.length, updated };
   }
 });
