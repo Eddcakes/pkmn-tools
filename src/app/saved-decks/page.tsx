@@ -6,6 +6,7 @@ import { Alert } from "@/components/Alert";
 import { DeckPokemonBadge } from "@/components/DeckPokemonBadge";
 import type { SavedDeck } from "@/stores/savedDecksStore";
 import { exportDeckToClipboard } from "@/utils/clipboard";
+import { formatDeckArchetype } from "@/utils/matchupDeck";
 
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
@@ -140,11 +141,10 @@ export default function SavedDecksPage() {
                   {deck.primaryPokemon && (
                     <div className="gap-2 flex flex-wrap">
                       <DeckPokemonBadge
-                        label={
+                        label={formatDeckArchetype(
+                          deck.primaryPokemon,
                           deck.secondaryPokemon
-                            ? `${deck.primaryPokemon} + ${deck.secondaryPokemon}`
-                            : deck.primaryPokemon
-                        }
+                        )}
                         primaryPokemon={deck.primaryPokemon}
                         secondaryPokemon={deck.secondaryPokemon}
                       />

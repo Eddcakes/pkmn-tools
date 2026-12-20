@@ -9,13 +9,11 @@ import {
 import { createMemoryStorage } from "@/stores/reactiveStorage";
 
 describe("matchupSettingsStore", () => {
-  it("normalizes legacy settings on read without writing back to storage", () => {
+  it("normalizes stored settings on read without writing back to storage", () => {
     const storage = createMemoryStorage({
       [MATCHUP_SETTINGS_STORAGE_KEY]: JSON.stringify({
-        useRecentArchetypes: true,
-        favouriteArchetypes: ["charizard"],
         defaultFormat: " H-on ",
-        defaultLatestSet: " pbl ",
+        defaultSet: " pbl ",
         recentUserPrimary: [
           "dragapult",
           "Dragapult",

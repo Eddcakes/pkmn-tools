@@ -1,4 +1,4 @@
-import { resolvePokemonSlots } from "@/utils/archetypePokemon";
+import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 
 import {
@@ -72,23 +72,18 @@ function normalizeOptionalString(value?: string): string | undefined {
 }
 
 export function normalizeMatchupRecord(record: MatchupRecord): MatchupRecord {
-  const userSlots = resolvePokemonSlots(
-    record.userArchetype,
-    record.userPrimaryPokemon,
-    record.userSecondaryPokemon
-  );
-  const opponentSlots = resolvePokemonSlots(
-    record.opponentArchetype,
-    record.opponentPrimaryPokemon,
-    record.opponentSecondaryPokemon
-  );
-
   return {
     ...record,
-    userPrimaryPokemon: userSlots.primaryPokemon,
-    userSecondaryPokemon: userSlots.secondaryPokemon,
-    opponentPrimaryPokemon: opponentSlots.primaryPokemon,
-    opponentSecondaryPokemon: opponentSlots.secondaryPokemon,
+    userPrimaryPokemon: normalizeStoredPokemonSlug(record.userPrimaryPokemon),
+    userSecondaryPokemon: normalizeStoredPokemonSlug(
+      record.userSecondaryPokemon
+    ),
+    opponentPrimaryPokemon: normalizeStoredPokemonSlug(
+      record.opponentPrimaryPokemon
+    ),
+    opponentSecondaryPokemon: normalizeStoredPokemonSlug(
+      record.opponentSecondaryPokemon
+    ),
     format: normalizeOptionalString(record.format),
     latestSet: normalizeOptionalString(record.latestSet),
     notes: normalizeOptionalString(record.notes),

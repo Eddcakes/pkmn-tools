@@ -1,4 +1,7 @@
-import { resolvePokemonSlots } from "@/utils/archetypePokemon";
+import {
+  formatDeckDisplayLabel,
+  normalizeStoredPokemonSlug
+} from "@/utils/matchupDeck";
 import { getPokemonLabel } from "@/utils/pokemon";
 
 interface DeckPokemonBadgeProps {
@@ -23,27 +26,15 @@ export function DeckPokemonBadge({
   primaryPokemon,
   secondaryPokemon
 }: DeckPokemonBadgeProps) {
-  const resolved = resolvePokemonSlots(label, primaryPokemon, secondaryPokemon);
-  const primaryLabel =
-    getPokemonLabel(resolved.primaryPokemon) ?? resolved.primaryPokemon;
-  const secondaryLabel =
-    getPokemonLabel(resolved.secondaryPokemon) ?? resolved.secondaryPokemon;
-
-  const displayLabel = primaryLabel
-    ? secondaryLabel
-      ? `${primaryLabel} + ${secondaryLabel}`
-      : primaryLabel
-    : label;
+  const primary = normalizeStoredPokemonSlug(primaryPokemon);
+  const secondary = normalizeStoredPokemonSlug(secondaryPokemon);
+  const displayLabel = formatDeckDisplayLabel(primary, secondary, label);
 
   return (
     <span className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700">
       <span className="flex items-center -space-x-1">
-        {resolved.primaryPokemon && (
-          <PokemonSprite pokemon={resolved.primaryPokemon} />
-        )}
-        {resolved.secondaryPokemon && (
-          <PokemonSprite pokemon={resolved.secondaryPokemon} />
-        )}
+        {primary && <PokemonSprite pokemon={primary} />}
+        {secondary && <PokemonSprite pokemon={secondary} />}
       </span>
       <span className="hidden min-[480px]:inline">{displayLabel}</span>
     </span>

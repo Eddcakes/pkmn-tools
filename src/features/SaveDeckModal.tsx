@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useSavedDecks } from "@/hooks/useSavedDecks";
+import { validateSavedDeckDraft } from "@/utils/matchupDeck";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
@@ -51,18 +52,15 @@ export function SaveDeckModal({
   };
 
   const handleSave = async () => {
-    if (!label.trim()) {
-      setError("Please enter a label for the deck");
-      return;
-    }
+    const validation = validateSavedDeckDraft({
+      label,
+      deckList,
+      primaryPokemon,
+      secondaryPokemon
+    });
 
-    if (!deckList.trim()) {
-      setError("Cannot save empty deck list");
-      return;
-    }
-
-    if (!primaryPokemon.trim()) {
-      setError("Please select a deck primary Pokemon");
+    if (!validation.ok) {
+      setError(validation.error);
       return;
     }
 
@@ -70,12 +68,7 @@ export function SaveDeckModal({
     setError("");
 
     try {
-      await saveDeck({
-        label: label.trim(),
-        deckList,
-        primaryPokemon: primaryPokemon.trim(),
-        secondaryPokemon: secondaryPokemon.trim() || undefined
-      });
+      await saveDeck(validation.data);
       onSaved?.();
       onClose();
     } catch (err) {

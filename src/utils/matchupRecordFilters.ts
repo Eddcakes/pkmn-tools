@@ -1,6 +1,7 @@
 import type { PkmnSelectorGroup } from "../components/PkmnSelector";
+import { normalizePokemonFilterValue } from "./matchupDeck";
 import type { MatchupRecord } from "./matchupRecords";
-import { POKEMON_VISIBLE_OPTIONS } from "./pokemon";
+import { getPokemonLabel, POKEMON_VISIBLE_OPTIONS } from "./pokemon";
 
 export interface MatchupRecordFilters {
   userPrimary: string;
@@ -54,36 +55,7 @@ export const EMPTY_MATCHUP_FILTERS: MatchupRecordFilters = {
 export const LATEST_SET_FILTER_STORAGE_KEY =
   "matchup-records-latest-set-filter";
 
-const VISIBLE_POKEMON_LOOKUP = new Map(
-  POKEMON_VISIBLE_OPTIONS.flatMap((option) => [
-    [option.value.toLowerCase(), option.value],
-    [option.label.toLowerCase(), option.value]
-  ])
-);
-
-const POKEMON_LABEL_BY_VALUE = new Map(
-  POKEMON_VISIBLE_OPTIONS.map((option) => [option.value, option.label])
-);
-
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-export function normalizePokemonValue(value: string): string | null {
-  const normalized = value.trim().toLowerCase();
-
-  if (!normalized) {
-    return "";
-  }
-
-  return VISIBLE_POKEMON_LOOKUP.get(normalized) ?? null;
-}
-
-export function normalizePokemonFilterValue(value: string | null): string {
-  if (!value) {
-    return "";
-  }
-
-  return normalizePokemonValue(value) ?? "";
-}
 
 export function normalizeDateFilterValue(value: string | null): string {
   if (!value) {
@@ -296,7 +268,7 @@ export function buildPokemonGroups(
 ): PkmnSelectorGroup[] {
   const recentOptions = recentValues
     .map((value) => {
-      const label = POKEMON_LABEL_BY_VALUE.get(value);
+      const label = getPokemonLabel(value);
       return label ? { value, label } : null;
     })
     .filter((option): option is { value: string; label: string } =>

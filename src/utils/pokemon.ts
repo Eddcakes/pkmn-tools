@@ -1131,13 +1131,6 @@ export const POKEMON_VISIBLE_OPTIONS = POKEMON_SEARCH_ENTRIES.filter(
   (entry) => entry.show
 ).map((entry) => ({ value: entry.value, label: entry.label }));
 
-export const POKEMON_SEARCH_SET = new Set(
-  POKEMON_SEARCH_ENTRIES.flatMap((entry) => [
-    entry.value.toLowerCase(),
-    entry.label.toLowerCase()
-  ])
-);
-
 export const POKEMON_LABEL_BY_VALUE: Record<string, string> =
   POKEMON_SEARCH_ENTRIES.reduce<Record<string, string>>((acc, entry) => {
     acc[entry.value.toLowerCase()] = entry.label;

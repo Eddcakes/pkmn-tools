@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { CreateSavedDeckInput, SavedDeck } from "@/stores/savedDecksStore";
+import { validateSavedDeckDraft } from "@/utils/matchupDeck";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
@@ -41,18 +42,15 @@ export function ImportDeckModal({
   };
 
   const handleImport = async () => {
-    if (!label.trim()) {
-      setError("Please enter a label for the deck");
-      return;
-    }
+    const validation = validateSavedDeckDraft({
+      label,
+      deckList,
+      primaryPokemon,
+      secondaryPokemon
+    });
 
-    if (!primaryPokemon.trim()) {
-      setError("Please select a deck primary Pokemon");
-      return;
-    }
-
-    if (!deckList.trim()) {
-      setError("Please paste the deck list");
+    if (!validation.ok) {
+      setError(validation.error);
       return;
     }
 
@@ -60,12 +58,7 @@ export function ImportDeckModal({
     setError("");
 
     try {
-      await onSaveDeck({
-        label: label.trim(),
-        deckList: deckList.trim(),
-        primaryPokemon: primaryPokemon.trim(),
-        secondaryPokemon: secondaryPokemon.trim() || undefined
-      });
+      await onSaveDeck(validation.data);
       onImported?.();
       onClose();
     } catch (err) {

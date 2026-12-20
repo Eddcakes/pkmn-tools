@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { normalizePokemonFilterValue } from "@/utils/matchupDeck";
 import {
   buildMatchupFilterSearchParams,
   EMPTY_MATCHUP_FILTERS,
@@ -8,7 +9,6 @@ import {
   hasAnyMatchupFilter,
   isDeckFilterEqual,
   normalizeDateFilterValue,
-  normalizePokemonFilterValue,
   parseMatchupFiltersFromSearchParams
 } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord } from "@/utils/matchupRecords";

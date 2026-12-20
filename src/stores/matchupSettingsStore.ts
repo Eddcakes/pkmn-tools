@@ -121,9 +121,7 @@ export function normalizeMatchupSettings(raw: unknown): MatchupSettings {
   const candidate = raw as Record<string, unknown>;
   return {
     defaultFormat: normalizeFormat(candidate.defaultFormat),
-    defaultSet: normalizeSet(
-      candidate.defaultSet ?? candidate.defaultLatestSet
-    ),
+    defaultSet: normalizeSet(candidate.defaultSet),
     recentUserPrimary: normalizeRecentPokemonList(candidate.recentUserPrimary),
     recentUserSecondary: normalizeRecentPokemonList(
       candidate.recentUserSecondary

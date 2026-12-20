@@ -1,7 +1,4 @@
-import {
-  type PokemonSlots,
-  resolvePokemonSlots
-} from "@/utils/archetypePokemon";
+import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
 
 import {
   createReactiveValueStore,
@@ -62,75 +59,6 @@ function defaultGenerateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
-function normalizeOptionalPokemon(value?: string | null): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
-}
-
-function getLegacyArchetypeLabels(deck: Record<string, unknown>): string[] {
-  const rawArchetype = Array.isArray(deck.archetype)
-    ? deck.archetype
-    : Array.isArray(deck.archetypes)
-      ? deck.archetypes
-      : undefined;
-
-  if (!rawArchetype) {
-    return [];
-  }
-
-  return rawArchetype
-    .filter((value): value is string => typeof value === "string")
-    .map((value) => value.trim())
-    .filter((value) => value.length > 0);
-}
-
-function resolveLegacyArchetypeSlots(
-  legacyArchetypeLabels: string[]
-): PokemonSlots | undefined {
-  if (legacyArchetypeLabels.length === 0) {
-    return undefined;
-  }
-
-  const compositeLabel = legacyArchetypeLabels.join(" ");
-  const compositeSlots = resolvePokemonSlots(compositeLabel);
-
-  let primaryPokemon = compositeSlots.primaryPokemon;
-  let secondaryPokemon = compositeSlots.secondaryPokemon;
-
-  if (!primaryPokemon || !secondaryPokemon) {
-    for (const label of legacyArchetypeLabels) {
-      const entrySlots = resolvePokemonSlots(label);
-
-      if (!primaryPokemon && entrySlots.primaryPokemon) {
-        primaryPokemon = entrySlots.primaryPokemon;
-      }
-
-      if (!secondaryPokemon && entrySlots.secondaryPokemon) {
-        secondaryPokemon = entrySlots.secondaryPokemon;
-      }
-
-      if (primaryPokemon && secondaryPokemon) {
-        break;
-      }
-    }
-  }
-
-  if ((!primaryPokemon || !secondaryPokemon) && legacyArchetypeLabels[0]) {
-    const firstEntrySlots = resolvePokemonSlots(legacyArchetypeLabels[0]);
-    primaryPokemon ??= firstEntrySlots.primaryPokemon;
-    secondaryPokemon ??= firstEntrySlots.secondaryPokemon;
-  }
-
-  if (!primaryPokemon && !secondaryPokemon) {
-    return undefined;
-  }
-
-  return {
-    ...(primaryPokemon ? { primaryPokemon } : {}),
-    ...(secondaryPokemon ? { secondaryPokemon } : {})
-  };
-}
-
 export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
   if (!rawDeck || typeof rawDeck !== "object") {
     return null;
@@ -149,23 +77,14 @@ export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
 
   const updatedAt =
     typeof deck.updatedAt === "string" ? deck.updatedAt : deck.createdAt;
-
-  const directPrimaryPokemon =
+  const primaryPokemon =
     typeof deck.primaryPokemon === "string"
-      ? normalizeOptionalPokemon(deck.primaryPokemon)
+      ? normalizeStoredPokemonSlug(deck.primaryPokemon)
       : undefined;
-  const directSecondaryPokemon =
-    typeof deck.secondaryPokemon === "string"
-      ? normalizeOptionalPokemon(deck.secondaryPokemon)
-      : undefined;
-
-  const fallbackSlots = resolveLegacyArchetypeSlots(
-    getLegacyArchetypeLabels(deck)
-  );
-
-  const primaryPokemon = directPrimaryPokemon ?? fallbackSlots?.primaryPokemon;
   const secondaryPokemon =
-    directSecondaryPokemon ?? fallbackSlots?.secondaryPokemon;
+    typeof deck.secondaryPokemon === "string"
+      ? normalizeStoredPokemonSlug(deck.secondaryPokemon)
+      : undefined;
 
   return {
     id: deck.id,
@@ -217,8 +136,8 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     remote?: SavedDeckRemoteAdapter
   ): Promise<SavedDeck> => {
     const timestamp = now();
-    const primaryPokemon = normalizeOptionalPokemon(input.primaryPokemon);
-    const secondaryPokemon = normalizeOptionalPokemon(input.secondaryPokemon);
+    const primaryPokemon = normalizeStoredPokemonSlug(input.primaryPokemon);
+    const secondaryPokemon = normalizeStoredPokemonSlug(input.secondaryPokemon);
     const deck: SavedDeck = {
       id: generateId(),
       label: input.label.trim(),
@@ -264,10 +183,10 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     const hasPrimaryPokemonUpdate = updates.primaryPokemon !== undefined;
     const hasSecondaryPokemonUpdate = updates.secondaryPokemon !== undefined;
     const nextPrimaryPokemon = hasPrimaryPokemonUpdate
-      ? normalizeOptionalPokemon(updates.primaryPokemon)
+      ? normalizeStoredPokemonSlug(updates.primaryPokemon)
       : baseDeck.primaryPokemon;
     const nextSecondaryPokemon = hasSecondaryPokemonUpdate
-      ? normalizeOptionalPokemon(updates.secondaryPokemon)
+      ? normalizeStoredPokemonSlug(updates.secondaryPokemon)
       : baseDeck.secondaryPokemon;
     const updatedAt = now();
 

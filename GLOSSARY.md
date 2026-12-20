@@ -4,6 +4,10 @@ A Pokémon TCG companion app for logging matchup outcomes, visualizing archetype
 
 ## Language
 
+**Deck Archetype**:
+The Pokémon identity of a deck — a required primary Pokémon plus an optional secondary Pokémon — used to group **Matchup Records** in the chart and label **Saved Decks**.
+_Avoid_: Deck type, deck name
+
 **Matchup Record**:
 A single recorded Pokémon TCG game outcome (`win`, `loss`, or `tie`) between the player's deck and an opponent's deck, optionally tagged with format, latest set, and notes.
 _Avoid_: Match log, game entry, battle record
