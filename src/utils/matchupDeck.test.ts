@@ -31,9 +31,7 @@ describe("matchupDeck", () => {
       "Dragapult + Dusknoir"
     );
     expect(formatDeckDisplayLabel("nidoran-f")).toBe("Nidoran♀");
-    expect(formatDeckDisplayLabel(undefined, undefined, "Custom")).toBe(
-      "Custom"
-    );
+    expect(formatDeckDisplayLabel(undefined, undefined)).toBe("");
   });
 
   it("validates and normalizes Matchup Record drafts", () => {
