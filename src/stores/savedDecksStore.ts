@@ -9,7 +9,7 @@ export interface SavedDeck {
   id: string;
   label: string;
   deckList: string;
-  primaryPokemon?: string;
+  primaryPokemon: string;
   secondaryPokemon?: string;
   createdAt: string;
   updatedAt: string;
@@ -18,21 +18,21 @@ export interface SavedDeck {
 export interface CreateSavedDeckInput {
   label: string;
   deckList: string;
-  primaryPokemon?: string;
+  primaryPokemon: string;
   secondaryPokemon?: string;
 }
 
 export interface UpdateSavedDeckInput {
   label: string;
   deckList: string;
-  primaryPokemon?: string | null;
+  primaryPokemon?: string;
   secondaryPokemon?: string | null;
 }
 
 export interface NormalizedSavedDeckUpdate {
   label: string;
   deckList: string;
-  primaryPokemon?: string;
+  primaryPokemon: string;
   secondaryPokemon?: string;
   hasPrimaryPokemonUpdate: boolean;
   hasSecondaryPokemonUpdate: boolean;
@@ -81,6 +81,10 @@ export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
     typeof deck.primaryPokemon === "string"
       ? normalizeStoredPokemonSlug(deck.primaryPokemon)
       : undefined;
+  if (!primaryPokemon) {
+    return null;
+  }
+
   const secondaryPokemon =
     typeof deck.secondaryPokemon === "string"
       ? normalizeStoredPokemonSlug(deck.secondaryPokemon)
@@ -90,7 +94,7 @@ export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
     id: deck.id,
     label: deck.label,
     deckList: deck.deckList,
-    ...(primaryPokemon ? { primaryPokemon } : {}),
+    primaryPokemon,
     ...(secondaryPokemon ? { secondaryPokemon } : {}),
     createdAt: deck.createdAt,
     updatedAt
@@ -136,13 +140,14 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     remote?: SavedDeckRemoteAdapter
   ): Promise<SavedDeck> => {
     const timestamp = now();
-    const primaryPokemon = normalizeStoredPokemonSlug(input.primaryPokemon);
+    const primaryPokemon =
+      normalizeStoredPokemonSlug(input.primaryPokemon) ?? "";
     const secondaryPokemon = normalizeStoredPokemonSlug(input.secondaryPokemon);
     const deck: SavedDeck = {
       id: generateId(),
       label: input.label.trim(),
       deckList: input.deckList.trim(),
-      ...(primaryPokemon ? { primaryPokemon } : {}),
+      primaryPokemon,
       ...(secondaryPokemon ? { secondaryPokemon } : {}),
       createdAt: timestamp,
       updatedAt: timestamp
@@ -183,7 +188,8 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     const hasPrimaryPokemonUpdate = updates.primaryPokemon !== undefined;
     const hasSecondaryPokemonUpdate = updates.secondaryPokemon !== undefined;
     const nextPrimaryPokemon = hasPrimaryPokemonUpdate
-      ? normalizeStoredPokemonSlug(updates.primaryPokemon)
+      ? (normalizeStoredPokemonSlug(updates.primaryPokemon) ??
+        baseDeck.primaryPokemon)
       : baseDeck.primaryPokemon;
     const nextSecondaryPokemon = hasSecondaryPokemonUpdate
       ? normalizeStoredPokemonSlug(updates.secondaryPokemon)
@@ -194,7 +200,7 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
       id,
       label: updates.label.trim(),
       deckList: updates.deckList.trim(),
-      ...(nextPrimaryPokemon ? { primaryPokemon: nextPrimaryPokemon } : {}),
+      primaryPokemon: nextPrimaryPokemon,
       ...(nextSecondaryPokemon
         ? { secondaryPokemon: nextSecondaryPokemon }
         : {}),

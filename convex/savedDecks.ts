@@ -22,7 +22,7 @@ export const upsert = mutation({
     clientId: v.string(),
     label: v.string(),
     deckList: v.string(),
-    primaryPokemon: v.optional(v.string()),
+    primaryPokemon: v.string(),
     secondaryPokemon: v.optional(v.string()),
     createdAt: v.string(),
     updatedAt: v.string()

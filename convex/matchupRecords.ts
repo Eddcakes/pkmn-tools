@@ -21,9 +21,9 @@ export const list = query({
 export const upsert = mutation({
   args: {
     clientId: v.string(),
-    userPrimaryPokemon: v.optional(v.string()),
+    userPrimaryPokemon: v.string(),
     userSecondaryPokemon: v.optional(v.string()),
-    opponentPrimaryPokemon: v.optional(v.string()),
+    opponentPrimaryPokemon: v.string(),
     opponentSecondaryPokemon: v.optional(v.string()),
     format: v.optional(v.string()),
     latestSet: v.optional(v.string()),

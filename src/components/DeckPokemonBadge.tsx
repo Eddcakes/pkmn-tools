@@ -5,7 +5,7 @@ import {
 import { getPokemonLabel } from "@/utils/pokemon";
 
 interface DeckPokemonBadgeProps {
-  primaryPokemon?: string;
+  primaryPokemon: string;
   secondaryPokemon?: string;
 }
 

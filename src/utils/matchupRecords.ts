@@ -13,9 +13,9 @@ export const MATCHUP_RESULT_OPTIONS: Array<{
 
 export interface MatchupRecord {
   id: string;
-  userPrimaryPokemon?: string;
+  userPrimaryPokemon: string;
   userSecondaryPokemon?: string;
-  opponentPrimaryPokemon?: string;
+  opponentPrimaryPokemon: string;
   opponentSecondaryPokemon?: string;
   format?: string;
   latestSet?: string;

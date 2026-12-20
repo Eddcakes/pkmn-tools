@@ -8,9 +8,9 @@ import {
 
 export interface CreateMatchupRecordInput {
   result: MatchupResult;
-  userPrimaryPokemon?: string;
+  userPrimaryPokemon: string;
   userSecondaryPokemon?: string;
-  opponentPrimaryPokemon?: string;
+  opponentPrimaryPokemon: string;
   opponentSecondaryPokemon?: string;
   format?: string;
   latestSet?: string;
@@ -29,9 +29,9 @@ export interface UpdateMatchupRecordInput {
 }
 
 export interface NormalizedMatchupRecordUpdate {
-  userPrimaryPokemon?: string;
+  userPrimaryPokemon: string;
   userSecondaryPokemon?: string;
-  opponentPrimaryPokemon?: string;
+  opponentPrimaryPokemon: string;
   opponentSecondaryPokemon?: string;
   format?: string;
   latestSet?: string;
@@ -68,20 +68,20 @@ function normalizeOptionalString(value?: string): string | undefined {
 export function normalizeMatchupRecord(record: MatchupRecord): MatchupRecord {
   return {
     id: record.id,
-    userPrimaryPokemon: normalizeStoredPokemonSlug(record.userPrimaryPokemon),
+    userPrimaryPokemon:
+      normalizeStoredPokemonSlug(record.userPrimaryPokemon) ?? "",
     userSecondaryPokemon: normalizeStoredPokemonSlug(
       record.userSecondaryPokemon
     ),
-    opponentPrimaryPokemon: normalizeStoredPokemonSlug(
-      record.opponentPrimaryPokemon
-    ),
+    opponentPrimaryPokemon:
+      normalizeStoredPokemonSlug(record.opponentPrimaryPokemon) ?? "",
     opponentSecondaryPokemon: normalizeStoredPokemonSlug(
       record.opponentSecondaryPokemon
     ),
     format: normalizeOptionalString(record.format),
     latestSet: normalizeOptionalString(record.latestSet),
-    result: record.result,
     notes: normalizeOptionalString(record.notes),
+    result: record.result,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt ?? record.createdAt
   };
@@ -106,6 +106,10 @@ function parseStoredRecords(raw: string): MatchupRecord[] {
       const candidate = entry as Record<string, unknown>;
       return (
         typeof candidate.id === "string" &&
+        typeof candidate.userPrimaryPokemon === "string" &&
+        candidate.userPrimaryPokemon.trim().length > 0 &&
+        typeof candidate.opponentPrimaryPokemon === "string" &&
+        candidate.opponentPrimaryPokemon.trim().length > 0 &&
         isValidResult(candidate.result) &&
         typeof candidate.createdAt === "string"
       );
