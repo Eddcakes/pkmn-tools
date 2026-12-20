@@ -11,8 +11,8 @@ import { savedDecksStore } from "@/stores/savedDecksStore";
 import { api } from "../../convex/_generated/api";
 
 /**
- * Runs once per login session. Merges local store state into Convex in a single
- * server-side transaction and refreshes all three reactive local stores.
+ * Runs once per login session. Merges local store state into Convex in one
+ * mutation and refreshes the three local stores.
  */
 export function useSyncOnLogin() {
   const { isAuthenticated } = useConvexAuth();

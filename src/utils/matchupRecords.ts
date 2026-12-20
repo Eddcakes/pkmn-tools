@@ -26,20 +26,20 @@ export interface MatchupRecord {
 }
 
 export interface MatchupChartData {
-  // Archetypes the user has played (rows)
+  // Row keys derived from the player's deck primary and secondary Pokemon.
   userArchetypes: string[];
-  // All archetypes faced (columns)
+  // Column keys derived from the opponent's deck primary and secondary Pokemon.
   opponentArchetypes: string[];
-  // userArchetype -> opponentArchetype -> winRate
+  // Maps each player deck key to a map of opponent deck keys and win rates.
   matrix: Map<string, Map<string, number>>;
-  // userArchetype -> opponentArchetype -> counts
+  // Maps each player deck key to a map of opponent deck keys and game counts.
   counts: Map<
     string,
     Map<string, { wins: number; losses: number; ties: number }>
   >;
-  // userArchetype -> total counts across all opponents
+  // Maps each player deck key to total game counts across all opponents.
   rowTotals: Map<string, { wins: number; losses: number; ties: number }>;
-  // archetype label -> the actual primary/secondary Pokemon fields it was built from
+  // Maps each derived deck key to its primary and secondary Pokemon slugs.
   archetypePokemon: Map<string, { primary: string; secondary: string }>;
 }
 
