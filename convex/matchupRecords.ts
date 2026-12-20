@@ -5,7 +5,7 @@ import {
   normalizeOptionalFormatAndSet,
   normalizeOptionalFormatAndSetFromSnapshot
 } from "./matchupCatalog";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 
 const MAX_MATCHUP_RECORDS = 1000;
 
@@ -25,8 +25,6 @@ export const list = query({
 export const upsert = mutation({
   args: {
     clientId: v.string(),
-    userArchetype: v.string(),
-    opponentArchetype: v.string(),
     userPrimaryPokemon: v.optional(v.string()),
     userSecondaryPokemon: v.optional(v.string()),
     opponentPrimaryPokemon: v.optional(v.string()),
@@ -56,8 +54,6 @@ export const upsert = mutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, {
-        userArchetype: args.userArchetype,
-        opponentArchetype: args.opponentArchetype,
         userPrimaryPokemon: args.userPrimaryPokemon,
         userSecondaryPokemon: args.userSecondaryPokemon,
         opponentPrimaryPokemon: args.opponentPrimaryPokemon,
@@ -85,8 +81,6 @@ export const batchUpsert = mutation({
     records: v.array(
       v.object({
         clientId: v.string(),
-        userArchetype: v.string(),
-        opponentArchetype: v.string(),
         userPrimaryPokemon: v.optional(v.string()),
         userSecondaryPokemon: v.optional(v.string()),
         opponentPrimaryPokemon: v.optional(v.string()),
@@ -125,8 +119,6 @@ export const batchUpsert = mutation({
 
       if (existing) {
         await ctx.db.patch(existing._id, {
-          userArchetype: recordArg.userArchetype,
-          opponentArchetype: recordArg.opponentArchetype,
           userPrimaryPokemon: recordArg.userPrimaryPokemon,
           userSecondaryPokemon: recordArg.userSecondaryPokemon,
           opponentPrimaryPokemon: recordArg.opponentPrimaryPokemon,
@@ -156,8 +148,6 @@ export const batchUpsert = mutation({
 export const update = mutation({
   args: {
     clientId: v.string(),
-    userArchetype: v.optional(v.string()),
-    opponentArchetype: v.optional(v.string()),
     userPrimaryPokemon: v.optional(v.string()),
     userSecondaryPokemon: v.optional(v.string()),
     opponentPrimaryPokemon: v.optional(v.string()),
@@ -217,5 +207,28 @@ export const remove = mutation({
     if (!existing) return;
 
     await ctx.db.delete(existing._id);
+  }
+});
+
+export const stripLegacyArchetypeFields = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const records = await ctx.db.query("matchupRecords").collect();
+    let updated = 0;
+
+    for (const record of records) {
+      if (
+        record.userArchetype !== undefined ||
+        record.opponentArchetype !== undefined
+      ) {
+        await ctx.db.patch(record._id, {
+          userArchetype: undefined,
+          opponentArchetype: undefined
+        });
+        updated += 1;
+      }
+    }
+
+    return { total: records.length, updated };
   }
 });

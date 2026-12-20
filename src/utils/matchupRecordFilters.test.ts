@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { normalizePokemonFilterValue } from "@/utils/matchupDeck";
 import {
   buildMatchupFilterSearchParams,
   EMPTY_MATCHUP_FILTERS,
@@ -8,7 +9,6 @@ import {
   hasAnyMatchupFilter,
   isDeckFilterEqual,
   normalizeDateFilterValue,
-  normalizePokemonFilterValue,
   parseMatchupFiltersFromSearchParams
 } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord } from "@/utils/matchupRecords";
@@ -16,8 +16,6 @@ import type { MatchupRecord } from "@/utils/matchupRecords";
 const SAMPLE_RECORDS: MatchupRecord[] = [
   {
     id: "1",
-    userArchetype: "dragapult + dusknoir",
-    opponentArchetype: "charizard + pidgeot",
     userPrimaryPokemon: "dragapult",
     userSecondaryPokemon: "dusknoir",
     opponentPrimaryPokemon: "charizard",
@@ -29,8 +27,6 @@ const SAMPLE_RECORDS: MatchupRecord[] = [
   },
   {
     id: "2",
-    userArchetype: "gardevoir",
-    opponentArchetype: "charizard + pidgeot",
     userPrimaryPokemon: "gardevoir",
     userSecondaryPokemon: "",
     opponentPrimaryPokemon: "charizard",

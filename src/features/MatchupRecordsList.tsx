@@ -144,13 +144,11 @@ export function MatchupRecordsList({
               >
                 <div className="flex justify-center items-start mb-3 gap-2">
                   <DeckPokemonBadge
-                    label={record.userArchetype}
                     primaryPokemon={record.userPrimaryPokemon}
                     secondaryPokemon={record.userSecondaryPokemon}
                   />
                   <span className="text-gray-400">vs</span>
                   <DeckPokemonBadge
-                    label={record.opponentArchetype}
                     primaryPokemon={record.opponentPrimaryPokemon}
                     secondaryPokemon={record.opponentSecondaryPokemon}
                   />

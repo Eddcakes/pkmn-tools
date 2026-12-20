@@ -9,14 +9,15 @@ import {
 } from "@/stores/savedDecksStore";
 
 describe("savedDecksStore", () => {
-  it("normalizes legacy archetype arrays on read without writing to storage and sorts newest first", () => {
+  it("normalizes stored decks on read without writing to storage and sorts newest first", () => {
     const storage = createMemoryStorage({
       [SAVED_DECKS_STORAGE_KEY]: JSON.stringify([
         {
           id: "older",
           label: "Zard",
           deckList: "4 Charmander SVI 4",
-          archetype: ["Charizard", "Pidgeot"],
+          primaryPokemon: " Charizard ",
+          secondaryPokemon: " Pidgeot ",
           createdAt: "2026-08-01T00:00:00.000Z",
           updatedAt: "2026-08-01T00:00:00.000Z"
         },

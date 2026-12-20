@@ -2,6 +2,10 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 
 import type { UpdateMatchupRecordInput } from "@/stores/matchupRecordsStore";
+import {
+  normalizePokemonValue,
+  validateMatchupRecordDraft
+} from "@/utils/matchupDeck";
 
 import { Button } from "../components/Button";
 import { ButtonGroup } from "../components/ButtonGroup";
@@ -12,7 +16,6 @@ import {
   type PkmnSelectorGroup
 } from "../components/PkmnSelector";
 import { Select } from "../components/Select";
-import { resolvePokemonSlots } from "../utils/archetypePokemon";
 import {
   MATCHUP_RESULT_OPTIONS,
   type MatchupRecord,
@@ -37,16 +40,6 @@ interface EditMatchupRecordModalProps {
   onDeleteRecord?: (id: string) => Promise<boolean>;
 }
 
-function buildDeckLabel(primaryPokemon: string, secondaryPokemon: string) {
-  if (!primaryPokemon) {
-    return "";
-  }
-
-  return secondaryPokemon
-    ? `${primaryPokemon} + ${secondaryPokemon}`
-    : primaryPokemon;
-}
-
 export function EditMatchupRecordModal({
   isOpen,
   onClose,
@@ -61,29 +54,17 @@ export function EditMatchupRecordModal({
   onUpdateRecord,
   onDeleteRecord
 }: EditMatchupRecordModalProps) {
-  const fallbackUserSlots = resolvePokemonSlots(record?.userArchetype ?? "");
-  const fallbackOpponentSlots = resolvePokemonSlots(
-    record?.opponentArchetype ?? ""
-  );
-
   const [userPrimaryPokemon, setUserPrimaryPokemon] = useState(
-    () => record?.userPrimaryPokemon ?? fallbackUserSlots.primaryPokemon ?? ""
+    () => record?.userPrimaryPokemon ?? ""
   );
   const [userSecondaryPokemon, setUserSecondaryPokemon] = useState(
-    () =>
-      record?.userSecondaryPokemon ?? fallbackUserSlots.secondaryPokemon ?? ""
+    () => record?.userSecondaryPokemon ?? ""
   );
   const [opponentPrimaryPokemon, setOpponentPrimaryPokemon] = useState(
-    () =>
-      record?.opponentPrimaryPokemon ??
-      fallbackOpponentSlots.primaryPokemon ??
-      ""
+    () => record?.opponentPrimaryPokemon ?? ""
   );
   const [opponentSecondaryPokemon, setOpponentSecondaryPokemon] = useState(
-    () =>
-      record?.opponentSecondaryPokemon ??
-      fallbackOpponentSlots.secondaryPokemon ??
-      ""
+    () => record?.opponentSecondaryPokemon ?? ""
   );
   const [result, setResult] = useState<MatchupResult | "">(
     () => record?.result ?? ""
@@ -98,18 +79,23 @@ export function EditMatchupRecordModal({
   const [error, setError] = useState("");
 
   const handleDeckPokemonChange = (value: string, name?: string) => {
+    const normalized = normalizePokemonValue(value);
+    if (normalized === null) {
+      return;
+    }
+
     switch (name) {
       case "editUserPrimaryPokemon":
-        setUserPrimaryPokemon(value);
+        setUserPrimaryPokemon(normalized);
         break;
       case "editUserSecondaryPokemon":
-        setUserSecondaryPokemon(value);
+        setUserSecondaryPokemon(normalized);
         break;
       case "editOpponentPrimaryPokemon":
-        setOpponentPrimaryPokemon(value);
+        setOpponentPrimaryPokemon(normalized);
         break;
       case "editOpponentSecondaryPokemon":
-        setOpponentSecondaryPokemon(value);
+        setOpponentSecondaryPokemon(normalized);
         break;
       default:
         break;
@@ -120,52 +106,27 @@ export function EditMatchupRecordModal({
     e.preventDefault();
     if (!record) return;
 
-    if (!userPrimaryPokemon.trim()) {
-      setError("Please select your deck primary Pokemon");
-      return;
-    }
-
-    if (!opponentPrimaryPokemon.trim()) {
-      setError("Please select opponent primary Pokemon");
-      return;
-    }
-
-    if (!result) {
-      setError("Please select match result");
-      return;
-    }
-
-    if (formatValue.trim() && !latestSetValue.trim()) {
-      setError("Please select latest set when format is selected");
-      return;
-    }
-
-    const userArchetype = buildDeckLabel(
+    const validation = validateMatchupRecordDraft({
       userPrimaryPokemon,
-      userSecondaryPokemon
-    );
-    const opponentArchetype = buildDeckLabel(
+      userSecondaryPokemon,
       opponentPrimaryPokemon,
-      opponentSecondaryPokemon
-    );
+      opponentSecondaryPokemon,
+      result,
+      format: formatValue,
+      latestSet: latestSetValue,
+      notes
+    });
+
+    if (!validation.ok) {
+      setError(validation.error);
+      return;
+    }
 
     setIsSubmitting(true);
     setError("");
 
     try {
-      const updates = {
-        userArchetype: userArchetype.trim(),
-        opponentArchetype: opponentArchetype.trim(),
-        userPrimaryPokemon: userPrimaryPokemon.trim() || undefined,
-        userSecondaryPokemon: userSecondaryPokemon.trim() || undefined,
-        opponentPrimaryPokemon: opponentPrimaryPokemon.trim() || undefined,
-        opponentSecondaryPokemon: opponentSecondaryPokemon.trim() || undefined,
-        format: formatValue.trim() || undefined,
-        latestSet: latestSetValue.trim() || undefined,
-        result,
-        notes: notes.trim() || undefined
-      };
-      const updatedRecord = await onUpdateRecord(record.id, updates);
+      const updatedRecord = await onUpdateRecord(record.id, validation.data);
 
       if (updatedRecord) {
         onUpdated();

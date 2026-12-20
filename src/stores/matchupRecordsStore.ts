@@ -1,4 +1,4 @@
-import { resolvePokemonSlots } from "@/utils/archetypePokemon";
+import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 
 import {
@@ -7,8 +7,6 @@ import {
 } from "./reactiveStorage";
 
 export interface CreateMatchupRecordInput {
-  userArchetype: string;
-  opponentArchetype: string;
   result: MatchupResult;
   userPrimaryPokemon?: string;
   userSecondaryPokemon?: string;
@@ -20,8 +18,6 @@ export interface CreateMatchupRecordInput {
 }
 
 export interface UpdateMatchupRecordInput {
-  userArchetype?: string;
-  opponentArchetype?: string;
   userPrimaryPokemon?: string;
   userSecondaryPokemon?: string;
   opponentPrimaryPokemon?: string;
@@ -33,8 +29,6 @@ export interface UpdateMatchupRecordInput {
 }
 
 export interface NormalizedMatchupRecordUpdate {
-  userArchetype: string;
-  opponentArchetype: string;
   userPrimaryPokemon?: string;
   userSecondaryPokemon?: string;
   opponentPrimaryPokemon?: string;
@@ -72,26 +66,23 @@ function normalizeOptionalString(value?: string): string | undefined {
 }
 
 export function normalizeMatchupRecord(record: MatchupRecord): MatchupRecord {
-  const userSlots = resolvePokemonSlots(
-    record.userArchetype,
-    record.userPrimaryPokemon,
-    record.userSecondaryPokemon
-  );
-  const opponentSlots = resolvePokemonSlots(
-    record.opponentArchetype,
-    record.opponentPrimaryPokemon,
-    record.opponentSecondaryPokemon
-  );
-
   return {
-    ...record,
-    userPrimaryPokemon: userSlots.primaryPokemon,
-    userSecondaryPokemon: userSlots.secondaryPokemon,
-    opponentPrimaryPokemon: opponentSlots.primaryPokemon,
-    opponentSecondaryPokemon: opponentSlots.secondaryPokemon,
+    id: record.id,
+    userPrimaryPokemon: normalizeStoredPokemonSlug(record.userPrimaryPokemon),
+    userSecondaryPokemon: normalizeStoredPokemonSlug(
+      record.userSecondaryPokemon
+    ),
+    opponentPrimaryPokemon: normalizeStoredPokemonSlug(
+      record.opponentPrimaryPokemon
+    ),
+    opponentSecondaryPokemon: normalizeStoredPokemonSlug(
+      record.opponentSecondaryPokemon
+    ),
     format: normalizeOptionalString(record.format),
     latestSet: normalizeOptionalString(record.latestSet),
+    result: record.result,
     notes: normalizeOptionalString(record.notes),
+    createdAt: record.createdAt,
     updatedAt: record.updatedAt ?? record.createdAt
   };
 }
@@ -115,8 +106,6 @@ function parseStoredRecords(raw: string): MatchupRecord[] {
       const candidate = entry as Record<string, unknown>;
       return (
         typeof candidate.id === "string" &&
-        typeof candidate.userArchetype === "string" &&
-        typeof candidate.opponentArchetype === "string" &&
         isValidResult(candidate.result) &&
         typeof candidate.createdAt === "string"
       );
@@ -145,8 +134,6 @@ export function createMatchupRecordsStore(
     const timestamp = now();
     const record = normalizeMatchupRecord({
       id: generateId(),
-      userArchetype: input.userArchetype.trim(),
-      opponentArchetype: input.opponentArchetype.trim(),
       userPrimaryPokemon: input.userPrimaryPokemon,
       userSecondaryPokemon: input.userSecondaryPokemon,
       opponentPrimaryPokemon: input.opponentPrimaryPokemon,
@@ -214,8 +201,6 @@ export function createMatchupRecordsStore(
     if (remote) {
       try {
         await remote.update(id, {
-          userArchetype: updatedRecord.userArchetype,
-          opponentArchetype: updatedRecord.opponentArchetype,
           userPrimaryPokemon: updatedRecord.userPrimaryPokemon,
           userSecondaryPokemon: updatedRecord.userSecondaryPokemon,
           opponentPrimaryPokemon: updatedRecord.opponentPrimaryPokemon,

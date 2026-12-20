@@ -140,11 +140,6 @@ export default function SavedDecksPage() {
                   {deck.primaryPokemon && (
                     <div className="gap-2 flex flex-wrap">
                       <DeckPokemonBadge
-                        label={
-                          deck.secondaryPokemon
-                            ? `${deck.primaryPokemon} + ${deck.secondaryPokemon}`
-                            : deck.primaryPokemon
-                        }
                         primaryPokemon={deck.primaryPokemon}
                         secondaryPokemon={deck.secondaryPokemon}
                       />

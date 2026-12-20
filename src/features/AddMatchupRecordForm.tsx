@@ -17,9 +17,10 @@ import {
   updateRecentPokemonSettings
 } from "@/stores/matchupSettingsStore";
 import {
-  type MatchupPokemonGroups,
-  normalizePokemonValue
-} from "@/utils/matchupRecordFilters";
+  normalizePokemonValue,
+  validateMatchupRecordDraft
+} from "@/utils/matchupDeck";
+import type { MatchupPokemonGroups } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 
 const RESULT_BUTTON_OPTIONS: ButtonGroupOption<MatchupResult>[] = [
@@ -27,12 +28,6 @@ const RESULT_BUTTON_OPTIONS: ButtonGroupOption<MatchupResult>[] = [
   { value: "loss", label: "L", ariaLabel: "Loss" },
   { value: "tie", label: "T", ariaLabel: "Tie" }
 ];
-
-function buildDeckLabel(primaryPokemon: string, secondaryPokemon: string) {
-  return [primaryPokemon, secondaryPokemon]
-    .filter((value) => value.trim())
-    .join(" + ");
-}
 
 function setNormalizedPokemon(
   value: string,
@@ -93,32 +88,19 @@ export function AddMatchupRecordForm({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    const userArchetype = buildDeckLabel(
+    const validation = validateMatchupRecordDraft({
       userPrimaryPokemon,
-      userSecondaryPokemon
-    );
-    const opponentArchetype = buildDeckLabel(
+      userSecondaryPokemon,
       opponentPrimaryPokemon,
-      opponentSecondaryPokemon
-    );
+      opponentSecondaryPokemon,
+      result,
+      format: selectedFormatValue,
+      latestSet: selectedLatestSetValue,
+      notes
+    });
 
-    if (!userArchetype) {
-      setError("Please select at least one Pokemon for your deck");
-      return;
-    }
-
-    if (!opponentArchetype) {
-      setError("Please select at least one Pokemon for the opponent deck");
-      return;
-    }
-
-    if (!result) {
-      setError("Please select match result");
-      return;
-    }
-
-    if (selectedFormatValue.trim() && !selectedLatestSetValue.trim()) {
-      setError("Please select latest set when format is selected");
+    if (!validation.ok) {
+      setError(validation.error);
       return;
     }
 
@@ -127,24 +109,13 @@ export function AddMatchupRecordForm({
     setSuccessMessage("");
 
     try {
-      await onSaveRecord({
-        userArchetype,
-        opponentArchetype,
-        result,
-        userPrimaryPokemon: userPrimaryPokemon || undefined,
-        userSecondaryPokemon: userSecondaryPokemon || undefined,
-        opponentPrimaryPokemon: opponentPrimaryPokemon || undefined,
-        opponentSecondaryPokemon: opponentSecondaryPokemon || undefined,
-        format: selectedFormatValue.trim() || undefined,
-        latestSet: selectedLatestSetValue.trim() || undefined,
-        notes: notes.trim() || undefined
-      });
+      await onSaveRecord(validation.data);
 
       const settingsWithRecentPokemon = updateRecentPokemonSettings(settings, {
-        userPrimary: userPrimaryPokemon,
-        userSecondary: userSecondaryPokemon,
-        opponentPrimary: opponentPrimaryPokemon,
-        opponentSecondary: opponentSecondaryPokemon
+        userPrimary: validation.data.userPrimaryPokemon,
+        userSecondary: validation.data.userSecondaryPokemon,
+        opponentPrimary: validation.data.opponentPrimaryPokemon,
+        opponentSecondary: validation.data.opponentSecondaryPokemon
       });
       try {
         await onSaveSettings(settingsWithRecentPokemon);

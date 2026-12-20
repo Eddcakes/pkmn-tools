@@ -2,12 +2,12 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 
 import type { SavedDeck, UpdateSavedDeckInput } from "@/stores/savedDecksStore";
+import { validateSavedDeckDraft } from "@/utils/matchupDeck";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
 import { PkmnSelector } from "../components/PkmnSelector";
-import { resolvePokemonSlots } from "../utils/archetypePokemon";
 
 interface EditDeckModalProps {
   isOpen: boolean;
@@ -27,21 +27,12 @@ export function EditDeckModal({
   deck,
   onUpdateDeck
 }: EditDeckModalProps) {
-  const initialArchetypeLabel =
-    deck?.primaryPokemon && deck?.secondaryPokemon
-      ? `${deck.primaryPokemon} + ${deck.secondaryPokemon}`
-      : (deck?.primaryPokemon ?? "");
-  const initialSlots = resolvePokemonSlots(
-    initialArchetypeLabel,
-    deck?.primaryPokemon,
-    deck?.secondaryPokemon
-  );
   const [label, setLabel] = useState(() => deck?.label ?? "");
   const [primaryPokemon, setPrimaryPokemon] = useState(
-    () => initialSlots.primaryPokemon ?? ""
+    () => deck?.primaryPokemon ?? ""
   );
   const [secondaryPokemon, setSecondaryPokemon] = useState(
-    () => initialSlots.secondaryPokemon ?? ""
+    () => deck?.secondaryPokemon ?? ""
   );
   const [deckList, setDeckList] = useState(() => deck?.deckList ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,18 +55,15 @@ export function EditDeckModal({
     e.preventDefault();
     if (!deck) return;
 
-    if (!label.trim()) {
-      setError("Please enter a deck label");
-      return;
-    }
+    const validation = validateSavedDeckDraft({
+      label,
+      deckList,
+      primaryPokemon,
+      secondaryPokemon
+    });
 
-    if (!deckList.trim()) {
-      setError("Please enter a deck list");
-      return;
-    }
-
-    if (!primaryPokemon.trim()) {
-      setError("Please select a deck primary Pokemon");
+    if (!validation.ok) {
+      setError(validation.error);
       return;
     }
 
@@ -84,10 +72,10 @@ export function EditDeckModal({
 
     try {
       const updatedDeck = await onUpdateDeck(deck.id, {
-        label: label.trim(),
-        deckList: deckList.trim(),
-        primaryPokemon: primaryPokemon.trim(),
-        secondaryPokemon: secondaryPokemon.trim() || null
+        label: validation.data.label,
+        deckList: validation.data.deckList,
+        primaryPokemon: validation.data.primaryPokemon,
+        secondaryPokemon: validation.data.secondaryPokemon ?? null
       });
       if (updatedDeck) {
         onUpdated();
