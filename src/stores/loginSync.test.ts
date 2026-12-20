@@ -34,8 +34,8 @@ describe("runLoginSync", () => {
       records: [
         {
           id: "r-1",
-          userArchetype: "gardevoir",
-          opponentArchetype: "dragapult",
+          userPrimaryPokemon: "gardevoir",
+          opponentPrimaryPokemon: "dragapult",
           result: "win" as const,
           createdAt: "2026-08-02T00:00:00.000Z"
         }

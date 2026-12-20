@@ -19,8 +19,6 @@ export const syncOnLogin = mutation({
     localRecords: v.array(
       v.object({
         id: v.string(),
-        userArchetype: v.string(),
-        opponentArchetype: v.string(),
         userPrimaryPokemon: v.optional(v.string()),
         userSecondaryPokemon: v.optional(v.string()),
         opponentPrimaryPokemon: v.optional(v.string()),
@@ -131,8 +129,6 @@ export const syncOnLogin = mutation({
 
       if (existing) {
         await ctx.db.patch(existing._id, {
-          userArchetype: recordArg.userArchetype,
-          opponentArchetype: recordArg.opponentArchetype,
           userPrimaryPokemon: recordArg.userPrimaryPokemon,
           userSecondaryPokemon: recordArg.userSecondaryPokemon,
           opponentPrimaryPokemon: recordArg.opponentPrimaryPokemon,
@@ -148,8 +144,6 @@ export const syncOnLogin = mutation({
         const newId = await ctx.db.insert("matchupRecords", {
           userId,
           clientId: recordArg.id,
-          userArchetype: recordArg.userArchetype,
-          opponentArchetype: recordArg.opponentArchetype,
           userPrimaryPokemon: recordArg.userPrimaryPokemon,
           userSecondaryPokemon: recordArg.userSecondaryPokemon,
           opponentPrimaryPokemon: recordArg.opponentPrimaryPokemon,
@@ -283,8 +277,6 @@ export const syncOnLogin = mutation({
       })),
       records: finalRecords.map((record) => ({
         id: record.clientId,
-        userArchetype: record.userArchetype,
-        opponentArchetype: record.opponentArchetype,
         userPrimaryPokemon: record.userPrimaryPokemon,
         userSecondaryPokemon: record.userSecondaryPokemon,
         opponentPrimaryPokemon: record.opponentPrimaryPokemon,

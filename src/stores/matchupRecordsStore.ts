@@ -7,8 +7,6 @@ import {
 } from "./reactiveStorage";
 
 export interface CreateMatchupRecordInput {
-  userArchetype: string;
-  opponentArchetype: string;
   result: MatchupResult;
   userPrimaryPokemon?: string;
   userSecondaryPokemon?: string;
@@ -20,8 +18,6 @@ export interface CreateMatchupRecordInput {
 }
 
 export interface UpdateMatchupRecordInput {
-  userArchetype?: string;
-  opponentArchetype?: string;
   userPrimaryPokemon?: string;
   userSecondaryPokemon?: string;
   opponentPrimaryPokemon?: string;
@@ -33,8 +29,6 @@ export interface UpdateMatchupRecordInput {
 }
 
 export interface NormalizedMatchupRecordUpdate {
-  userArchetype: string;
-  opponentArchetype: string;
   userPrimaryPokemon?: string;
   userSecondaryPokemon?: string;
   opponentPrimaryPokemon?: string;
@@ -110,8 +104,6 @@ function parseStoredRecords(raw: string): MatchupRecord[] {
       const candidate = entry as Record<string, unknown>;
       return (
         typeof candidate.id === "string" &&
-        typeof candidate.userArchetype === "string" &&
-        typeof candidate.opponentArchetype === "string" &&
         isValidResult(candidate.result) &&
         typeof candidate.createdAt === "string"
       );
@@ -140,8 +132,6 @@ export function createMatchupRecordsStore(
     const timestamp = now();
     const record = normalizeMatchupRecord({
       id: generateId(),
-      userArchetype: input.userArchetype.trim(),
-      opponentArchetype: input.opponentArchetype.trim(),
       userPrimaryPokemon: input.userPrimaryPokemon,
       userSecondaryPokemon: input.userSecondaryPokemon,
       opponentPrimaryPokemon: input.opponentPrimaryPokemon,
@@ -209,8 +199,6 @@ export function createMatchupRecordsStore(
     if (remote) {
       try {
         await remote.update(id, {
-          userArchetype: updatedRecord.userArchetype,
-          opponentArchetype: updatedRecord.opponentArchetype,
           userPrimaryPokemon: updatedRecord.userPrimaryPokemon,
           userSecondaryPokemon: updatedRecord.userSecondaryPokemon,
           opponentPrimaryPokemon: updatedRecord.opponentPrimaryPokemon,

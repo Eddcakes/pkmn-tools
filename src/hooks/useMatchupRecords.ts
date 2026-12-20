@@ -38,8 +38,6 @@ export function useMatchupRecords() {
         ? convexRecords.map((r) =>
             normalizeMatchupRecord({
               id: r.clientId,
-              userArchetype: r.userArchetype,
-              opponentArchetype: r.opponentArchetype,
               userPrimaryPokemon: r.userPrimaryPokemon,
               userSecondaryPokemon: r.userSecondaryPokemon,
               opponentPrimaryPokemon: r.opponentPrimaryPokemon,
@@ -63,8 +61,6 @@ export function useMatchupRecords() {
             upsert: async (record) => {
               await convexUpsert({
                 clientId: record.id,
-                userArchetype: record.userArchetype,
-                opponentArchetype: record.opponentArchetype,
                 userPrimaryPokemon: record.userPrimaryPokemon,
                 userSecondaryPokemon: record.userSecondaryPokemon,
                 opponentPrimaryPokemon: record.opponentPrimaryPokemon,

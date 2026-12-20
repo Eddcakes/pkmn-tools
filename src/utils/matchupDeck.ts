@@ -145,11 +145,6 @@ export function validateMatchupRecordDraft(
   return {
     ok: true,
     data: {
-      userArchetype: formatDeckArchetype(userPrimary, userSecondary),
-      opponentArchetype: formatDeckArchetype(
-        opponentPrimary,
-        opponentSecondary
-      ),
       userPrimaryPokemon: userPrimary,
       userSecondaryPokemon: userSecondary || undefined,
       opponentPrimaryPokemon: opponentPrimary,

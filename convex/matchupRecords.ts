@@ -25,8 +25,6 @@ export const list = query({
 export const upsert = mutation({
   args: {
     clientId: v.string(),
-    userArchetype: v.string(),
-    opponentArchetype: v.string(),
     userPrimaryPokemon: v.optional(v.string()),
     userSecondaryPokemon: v.optional(v.string()),
     opponentPrimaryPokemon: v.optional(v.string()),
@@ -56,8 +54,6 @@ export const upsert = mutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, {
-        userArchetype: args.userArchetype,
-        opponentArchetype: args.opponentArchetype,
         userPrimaryPokemon: args.userPrimaryPokemon,
         userSecondaryPokemon: args.userSecondaryPokemon,
         opponentPrimaryPokemon: args.opponentPrimaryPokemon,
@@ -85,8 +81,6 @@ export const batchUpsert = mutation({
     records: v.array(
       v.object({
         clientId: v.string(),
-        userArchetype: v.string(),
-        opponentArchetype: v.string(),
         userPrimaryPokemon: v.optional(v.string()),
         userSecondaryPokemon: v.optional(v.string()),
         opponentPrimaryPokemon: v.optional(v.string()),
@@ -125,8 +119,6 @@ export const batchUpsert = mutation({
 
       if (existing) {
         await ctx.db.patch(existing._id, {
-          userArchetype: recordArg.userArchetype,
-          opponentArchetype: recordArg.opponentArchetype,
           userPrimaryPokemon: recordArg.userPrimaryPokemon,
           userSecondaryPokemon: recordArg.userSecondaryPokemon,
           opponentPrimaryPokemon: recordArg.opponentPrimaryPokemon,
@@ -156,8 +148,6 @@ export const batchUpsert = mutation({
 export const update = mutation({
   args: {
     clientId: v.string(),
-    userArchetype: v.optional(v.string()),
-    opponentArchetype: v.optional(v.string()),
     userPrimaryPokemon: v.optional(v.string()),
     userSecondaryPokemon: v.optional(v.string()),
     opponentPrimaryPokemon: v.optional(v.string()),

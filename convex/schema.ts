@@ -21,8 +21,9 @@ export default defineSchema({
 
   matchupRecords: defineTable({
     userId: v.string(),
-    userArchetype: v.string(),
-    opponentArchetype: v.string(),
+    // Legacy fields retained as optional until existing docs are cleaned up.
+    userArchetype: v.optional(v.string()),
+    opponentArchetype: v.optional(v.string()),
     userPrimaryPokemon: v.optional(v.string()),
     userSecondaryPokemon: v.optional(v.string()),
     opponentPrimaryPokemon: v.optional(v.string()),

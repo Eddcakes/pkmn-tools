@@ -13,8 +13,6 @@ describe("matchupRecordsStore", () => {
     const rawStored = JSON.stringify([
       {
         id: "rec-read-1",
-        userArchetype: "charizard + pidgeot",
-        opponentArchetype: "dragapult",
         userPrimaryPokemon: " Charizard ",
         userSecondaryPokemon: " Pidgeot ",
         opponentPrimaryPokemon: " Dragapult ",
@@ -54,8 +52,6 @@ describe("matchupRecordsStore", () => {
     const unsubscribe = store.subscribe(listener);
 
     const created = await store.create({
-      userArchetype: "dragapult + dusknoir",
-      opponentArchetype: "charizard",
       userPrimaryPokemon: "Dragapult",
       userSecondaryPokemon: "Dusknoir",
       opponentPrimaryPokemon: "Charizard",
@@ -112,8 +108,8 @@ describe("matchupRecordsStore", () => {
     await expect(
       store.create(
         {
-          userArchetype: "gardevoir",
-          opponentArchetype: "charizard",
+          userPrimaryPokemon: "gardevoir",
+          opponentPrimaryPokemon: "charizard",
           result: "win"
         },
         remote
@@ -133,8 +129,6 @@ describe("matchupRecordsStore", () => {
 
     const convexOnlyRecord: MatchupRecord = {
       id: "remote-only-1",
-      userArchetype: "dragapult",
-      opponentArchetype: "charizard",
       userPrimaryPokemon: "dragapult",
       opponentPrimaryPokemon: "charizard",
       result: "win",
@@ -151,7 +145,6 @@ describe("matchupRecordsStore", () => {
     const updated = await store.update(
       "remote-only-1",
       {
-        userArchetype: "dragapult + dusknoir",
         userPrimaryPokemon: "dragapult",
         userSecondaryPokemon: "dusknoir",
         result: "tie"
@@ -203,8 +196,6 @@ describe("matchupRecordsStore", () => {
       [MATCHUP_RECORDS_STORAGE_KEY]: JSON.stringify([
         {
           id: "rec-shared",
-          userArchetype: "charizard",
-          opponentArchetype: "lugia",
           userPrimaryPokemon: "charizard",
           opponentPrimaryPokemon: "lugia",
           format: "G-on",
@@ -222,8 +213,6 @@ describe("matchupRecordsStore", () => {
 
     const liveConvexRecord: MatchupRecord = {
       id: "rec-shared",
-      userArchetype: "charizard + pidgeot",
-      opponentArchetype: "lugia",
       userPrimaryPokemon: "charizard",
       userSecondaryPokemon: "pidgeot",
       opponentPrimaryPokemon: "lugia",
@@ -248,7 +237,7 @@ describe("matchupRecordsStore", () => {
     );
 
     expect(updated).toMatchObject({
-      userArchetype: "charizard + pidgeot",
+      userPrimaryPokemon: "charizard",
       userSecondaryPokemon: "pidgeot",
       format: "H-on",
       notes: "fresh convex notes",

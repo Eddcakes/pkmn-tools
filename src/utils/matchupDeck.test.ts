@@ -83,8 +83,6 @@ describe("matchupDeck", () => {
     ).toEqual({
       ok: true,
       data: {
-        userArchetype: "dragapult + dusknoir",
-        opponentArchetype: "charizard",
         userPrimaryPokemon: "dragapult",
         userSecondaryPokemon: "dusknoir",
         opponentPrimaryPokemon: "charizard",
