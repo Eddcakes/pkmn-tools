@@ -1,10 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import {
-  getMatchupCatalogSnapshot,
-  normalizeOptionalFormatAndSet,
-  normalizeOptionalFormatAndSetFromSnapshot
-} from "./matchupCatalog";
+import { normalizeOptionalFormatAndSet } from "./matchupCatalog";
 import { mutation, query } from "./_generated/server";
 
 const MAX_MATCHUP_RECORDS = 1000;
@@ -73,75 +69,6 @@ export const upsert = mutation({
       format: normalizedFormatAndSet.format,
       latestSet: normalizedFormatAndSet.latestSet
     });
-  }
-});
-
-export const batchUpsert = mutation({
-  args: {
-    records: v.array(
-      v.object({
-        clientId: v.string(),
-        userPrimaryPokemon: v.optional(v.string()),
-        userSecondaryPokemon: v.optional(v.string()),
-        opponentPrimaryPokemon: v.optional(v.string()),
-        opponentSecondaryPokemon: v.optional(v.string()),
-        format: v.optional(v.string()),
-        latestSet: v.optional(v.string()),
-        result: v.union(v.literal("win"), v.literal("loss"), v.literal("tie")),
-        notes: v.optional(v.string()),
-        createdAt: v.string(),
-        updatedAt: v.string()
-      })
-    )
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const ids: string[] = [];
-    const catalogSnapshot = await getMatchupCatalogSnapshot(ctx);
-
-    for (const recordArg of args.records) {
-      const normalizedFormatAndSet = normalizeOptionalFormatAndSetFromSnapshot(
-        catalogSnapshot,
-        {
-          format: recordArg.format,
-          latestSet: recordArg.latestSet
-        }
-      );
-
-      const existing = await ctx.db
-        .query("matchupRecords")
-        .withIndex("by_user_and_client_id", (q) =>
-          q.eq("userId", userId).eq("clientId", recordArg.clientId)
-        )
-        .first();
-
-      if (existing) {
-        await ctx.db.patch(existing._id, {
-          userPrimaryPokemon: recordArg.userPrimaryPokemon,
-          userSecondaryPokemon: recordArg.userSecondaryPokemon,
-          opponentPrimaryPokemon: recordArg.opponentPrimaryPokemon,
-          opponentSecondaryPokemon: recordArg.opponentSecondaryPokemon,
-          format: normalizedFormatAndSet.format,
-          latestSet: normalizedFormatAndSet.latestSet,
-          result: recordArg.result,
-          notes: recordArg.notes,
-          updatedAt: recordArg.updatedAt
-        });
-        ids.push(existing._id);
-      } else {
-        const newId = await ctx.db.insert("matchupRecords", {
-          userId,
-          ...recordArg,
-          format: normalizedFormatAndSet.format,
-          latestSet: normalizedFormatAndSet.latestSet
-        });
-        ids.push(newId);
-      }
-    }
-
-    return ids;
   }
 });
 
