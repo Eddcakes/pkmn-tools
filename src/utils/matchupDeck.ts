@@ -72,15 +72,14 @@ export function formatDeckArchetype(
 
 export function formatDeckDisplayLabel(
   primaryPokemon?: string,
-  secondaryPokemon?: string,
-  fallback = ""
+  secondaryPokemon?: string
 ): string {
   const primary = normalizeStoredPokemonSlug(primaryPokemon);
   const secondary = normalizeStoredPokemonSlug(secondaryPokemon);
 
   const primaryLabel = primary ? (getPokemonLabel(primary) ?? primary) : "";
   if (!primaryLabel) {
-    return fallback;
+    return "";
   }
 
   const secondaryLabel = secondary

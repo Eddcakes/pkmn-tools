@@ -137,14 +137,12 @@ export default function SavedDecksPage() {
                   <h2 className="text-xl font-semibold text-gray-900 mb-2">
                     {deck.label}
                   </h2>
-                  {deck.primaryPokemon && (
-                    <div className="gap-2 flex flex-wrap">
-                      <DeckPokemonBadge
-                        primaryPokemon={deck.primaryPokemon}
-                        secondaryPokemon={deck.secondaryPokemon}
-                      />
-                    </div>
-                  )}
+                  <div className="gap-2 flex flex-wrap">
+                    <DeckPokemonBadge
+                      primaryPokemon={deck.primaryPokemon}
+                      secondaryPokemon={deck.secondaryPokemon}
+                    />
+                  </div>
                   <div className="text-sm text-gray-500 space-y-1">
                     <p>
                       Created: {new Date(deck.createdAt).toLocaleDateString()}

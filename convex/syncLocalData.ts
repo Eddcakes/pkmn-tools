@@ -10,7 +10,7 @@ export const syncOnLogin = mutation({
         id: v.string(),
         label: v.string(),
         deckList: v.string(),
-        primaryPokemon: v.optional(v.string()),
+        primaryPokemon: v.string(),
         secondaryPokemon: v.optional(v.string()),
         createdAt: v.string(),
         updatedAt: v.string()
@@ -19,9 +19,9 @@ export const syncOnLogin = mutation({
     localRecords: v.array(
       v.object({
         id: v.string(),
-        userPrimaryPokemon: v.optional(v.string()),
+        userPrimaryPokemon: v.string(),
         userSecondaryPokemon: v.optional(v.string()),
-        opponentPrimaryPokemon: v.optional(v.string()),
+        opponentPrimaryPokemon: v.string(),
         opponentSecondaryPokemon: v.optional(v.string()),
         format: v.optional(v.string()),
         latestSet: v.optional(v.string()),

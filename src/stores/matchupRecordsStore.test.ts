@@ -13,8 +13,7 @@ describe("matchupRecordsStore", () => {
     const rawStored = JSON.stringify([
       {
         id: "rec-read-1",
-        userArchetype: "charizard + pidgeot",
-        opponentArchetype: "dragapult",
+        unknownField: "should-be-stripped",
         userPrimaryPokemon: " Charizard ",
         userSecondaryPokemon: " Pidgeot ",
         opponentPrimaryPokemon: " Dragapult ",
@@ -38,8 +37,7 @@ describe("matchupRecordsStore", () => {
       opponentPrimaryPokemon: "dragapult",
       updatedAt: "2026-08-01T10:00:00.000Z"
     });
-    expect("userArchetype" in records[0]).toBe(false);
-    expect("opponentArchetype" in records[0]).toBe(false);
+    expect("unknownField" in records[0]).toBe(false);
     expect(setItemSpy).not.toHaveBeenCalled();
   });
 

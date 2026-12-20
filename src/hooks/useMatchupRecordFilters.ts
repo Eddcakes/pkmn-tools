@@ -87,8 +87,8 @@ export function useMatchupRecordFilters() {
     [searchParams]
   );
 
-  // Restore saved latestSet on a bare /matchup-records URL (no query params)
-  // via replaceState so Back doesn't loop.
+  // Restore the saved latestSet when /matchup-records has no query params,
+  // using replaceState so browser Back does not loop.
   useEffect(() => {
     if (searchParamsKey.length > 0) {
       return;

@@ -5,8 +5,7 @@ import {
 import { getPokemonLabel } from "@/utils/pokemon";
 
 interface DeckPokemonBadgeProps {
-  label?: string;
-  primaryPokemon?: string;
+  primaryPokemon: string;
   secondaryPokemon?: string;
 }
 
@@ -22,13 +21,12 @@ function getPokemonSpriteUrl(pokemon?: string) {
 }
 
 export function DeckPokemonBadge({
-  label,
   primaryPokemon,
   secondaryPokemon
 }: DeckPokemonBadgeProps) {
   const primary = normalizeStoredPokemonSlug(primaryPokemon);
   const secondary = normalizeStoredPokemonSlug(secondaryPokemon);
-  const displayLabel = formatDeckDisplayLabel(primary, secondary, label);
+  const displayLabel = formatDeckDisplayLabel(primary, secondary);
 
   return (
     <span className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700">
