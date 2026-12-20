@@ -122,4 +122,65 @@ describe("savedDecksStore", () => {
     await expect(store.remove("deck-1", failingRemote)).rejects.toThrow("Boom");
     expect(store.getSnapshot().some((d) => d.id === "deck-1")).toBe(true);
   });
+
+  it("prefers the authoritative Convex deck over a stale localStorage copy during update", async () => {
+    const storage = createMemoryStorage({
+      [SAVED_DECKS_STORAGE_KEY]: JSON.stringify([
+        {
+          id: "deck-shared",
+          label: "Stale Local Label",
+          deckList: "4 Charmander SVI 4",
+          primaryPokemon: "charizard",
+          secondaryPokemon: "pidgeot",
+          createdAt: "2026-08-01T00:00:00.000Z",
+          updatedAt: "2026-08-01T00:00:00.000Z"
+        }
+      ])
+    });
+    const store = createSavedDecksStore({
+      storage,
+      now: () => "2026-08-15T10:00:00.000Z"
+    });
+
+    const liveConvexDeck: SavedDeck = {
+      id: "deck-shared",
+      label: "Fresh Convex Label",
+      deckList: "4 Charmander SVI 4",
+      primaryPokemon: "charizard",
+      secondaryPokemon: "dusknoir",
+      createdAt: "2026-08-02T00:00:00.000Z",
+      updatedAt: "2026-08-10T00:00:00.000Z"
+    };
+
+    const remote: SavedDeckRemoteAdapter = {
+      upsert: vi.fn(),
+      update: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn()
+    };
+
+    const updated = await store.update(
+      "deck-shared",
+      {
+        label: "Updated Label",
+        deckList: "4 Charmander SVI 4"
+      },
+      remote,
+      liveConvexDeck
+    );
+
+    expect(updated).toMatchObject({
+      label: "Updated Label",
+      secondaryPokemon: "dusknoir",
+      createdAt: "2026-08-02T00:00:00.000Z"
+    });
+    expect(remote.update).toHaveBeenCalledWith(
+      "deck-shared",
+      expect.objectContaining({
+        label: "Updated Label",
+        secondaryPokemon: "dusknoir",
+        hasSecondaryPokemonUpdate: false
+      })
+    );
+    expect(store.getSnapshot()[0]?.secondaryPokemon).toBe("dusknoir");
+  });
 });

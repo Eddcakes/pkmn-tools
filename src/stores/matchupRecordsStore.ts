@@ -179,14 +179,15 @@ export function createMatchupRecordsStore(
     id: string,
     updates: UpdateMatchupRecordInput,
     remote?: MatchupRecordRemoteAdapter,
-    fallbackRecord?: MatchupRecord
+    authoritativeRecord?: MatchupRecord
   ): Promise<MatchupRecord | null> => {
     const currentRecords = valueStore.getSnapshot();
     const existingIndex = currentRecords.findIndex(
       (record) => record.id === id
     );
     const baseRecord =
-      existingIndex !== -1 ? currentRecords[existingIndex] : fallbackRecord;
+      authoritativeRecord ??
+      (existingIndex !== -1 ? currentRecords[existingIndex] : undefined);
 
     if (!baseRecord) {
       return null;

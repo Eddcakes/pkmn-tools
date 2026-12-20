@@ -249,12 +249,13 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     id: string,
     updates: UpdateSavedDeckInput,
     remote?: SavedDeckRemoteAdapter,
-    fallbackDeck?: SavedDeck
+    authoritativeDeck?: SavedDeck
   ): Promise<SavedDeck | null> => {
     const currentDecks = valueStore.getSnapshot();
     const existingIndex = currentDecks.findIndex((deck) => deck.id === id);
     const baseDeck =
-      existingIndex !== -1 ? currentDecks[existingIndex] : fallbackDeck;
+      authoritativeDeck ??
+      (existingIndex !== -1 ? currentDecks[existingIndex] : undefined);
 
     if (!baseDeck) {
       return null;

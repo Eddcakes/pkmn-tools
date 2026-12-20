@@ -191,4 +191,72 @@ describe("matchupRecordsStore", () => {
     );
     expect(store.getSnapshot()).toHaveLength(1);
   });
+
+  it("prefers the authoritative Convex record over a stale localStorage copy during update", async () => {
+    const storage = createMemoryStorage({
+      [MATCHUP_RECORDS_STORAGE_KEY]: JSON.stringify([
+        {
+          id: "rec-shared",
+          userArchetype: "charizard",
+          opponentArchetype: "lugia",
+          userPrimaryPokemon: "charizard",
+          opponentPrimaryPokemon: "lugia",
+          format: "G-on",
+          notes: "stale local notes",
+          result: "loss",
+          createdAt: "2026-08-01T00:00:00.000Z",
+          updatedAt: "2026-08-01T00:00:00.000Z"
+        }
+      ])
+    });
+    const store = createMatchupRecordsStore({
+      storage,
+      now: () => "2026-08-15T10:00:00.000Z"
+    });
+
+    const liveConvexRecord: MatchupRecord = {
+      id: "rec-shared",
+      userArchetype: "charizard + pidgeot",
+      opponentArchetype: "lugia",
+      userPrimaryPokemon: "charizard",
+      userSecondaryPokemon: "pidgeot",
+      opponentPrimaryPokemon: "lugia",
+      format: "H-on",
+      notes: "fresh convex notes",
+      result: "win",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-10T00:00:00.000Z"
+    };
+
+    const remote: MatchupRecordRemoteAdapter = {
+      upsert: vi.fn(),
+      update: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn()
+    };
+
+    const updated = await store.update(
+      "rec-shared",
+      { result: "tie" },
+      remote,
+      liveConvexRecord
+    );
+
+    expect(updated).toMatchObject({
+      userArchetype: "charizard + pidgeot",
+      userSecondaryPokemon: "pidgeot",
+      format: "H-on",
+      notes: "fresh convex notes",
+      result: "tie"
+    });
+    expect(remote.update).toHaveBeenCalledWith(
+      "rec-shared",
+      expect.objectContaining({
+        format: "H-on",
+        notes: "fresh convex notes",
+        userSecondaryPokemon: "pidgeot",
+        result: "tie"
+      })
+    );
+    expect(store.getSnapshot()[0]?.notes).toBe("fresh convex notes");
+  });
 });
