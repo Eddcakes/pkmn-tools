@@ -67,7 +67,7 @@ function normalizeOptionalString(value?: string): string | undefined {
 
 export function normalizeMatchupRecord(record: MatchupRecord): MatchupRecord {
   return {
-    ...record,
+    id: record.id,
     userPrimaryPokemon: normalizeStoredPokemonSlug(record.userPrimaryPokemon),
     userSecondaryPokemon: normalizeStoredPokemonSlug(
       record.userSecondaryPokemon
@@ -80,7 +80,9 @@ export function normalizeMatchupRecord(record: MatchupRecord): MatchupRecord {
     ),
     format: normalizeOptionalString(record.format),
     latestSet: normalizeOptionalString(record.latestSet),
+    result: record.result,
     notes: normalizeOptionalString(record.notes),
+    createdAt: record.createdAt,
     updatedAt: record.updatedAt ?? record.createdAt
   };
 }

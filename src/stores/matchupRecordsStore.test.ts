@@ -9,10 +9,12 @@ import { createMemoryStorage } from "@/stores/reactiveStorage";
 import type { MatchupRecord } from "@/utils/matchupRecords";
 
 describe("matchupRecordsStore", () => {
-  it("normalizes stored records on read without mutating storage", () => {
+  it("normalizes stored records on read without mutating storage and strips extra keys", () => {
     const rawStored = JSON.stringify([
       {
         id: "rec-read-1",
+        userArchetype: "charizard + pidgeot",
+        opponentArchetype: "dragapult",
         userPrimaryPokemon: " Charizard ",
         userSecondaryPokemon: " Pidgeot ",
         opponentPrimaryPokemon: " Dragapult ",
@@ -36,6 +38,8 @@ describe("matchupRecordsStore", () => {
       opponentPrimaryPokemon: "dragapult",
       updatedAt: "2026-08-01T10:00:00.000Z"
     });
+    expect("userArchetype" in records[0]).toBe(false);
+    expect("opponentArchetype" in records[0]).toBe(false);
     expect(setItemSpy).not.toHaveBeenCalled();
   });
 
