@@ -31,23 +31,7 @@ export function useMatchupSettings() {
   const settings = useMemo<MatchupSettings>(
     () =>
       isAuthenticated && convexSettings !== undefined && convexSettings !== null
-        ? normalizeMatchupSettings({
-            defaultFormat:
-              convexSettings.defaultFormat ?? localSettings.defaultFormat,
-            defaultSet: convexSettings.defaultSet ?? localSettings.defaultSet,
-            recentUserPrimary:
-              convexSettings.recentUserPrimary ??
-              localSettings.recentUserPrimary,
-            recentUserSecondary:
-              convexSettings.recentUserSecondary ??
-              localSettings.recentUserSecondary,
-            recentOpponentPrimary:
-              convexSettings.recentOpponentPrimary ??
-              localSettings.recentOpponentPrimary,
-            recentOpponentSecondary:
-              convexSettings.recentOpponentSecondary ??
-              localSettings.recentOpponentSecondary
-          })
+        ? normalizeMatchupSettings(convexSettings)
         : localSettings,
     [isAuthenticated, convexSettings, localSettings]
   );

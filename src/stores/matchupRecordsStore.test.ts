@@ -103,7 +103,6 @@ describe("matchupRecordsStore", () => {
 
     const remote: MatchupRecordRemoteAdapter = {
       upsert: vi.fn().mockRejectedValue(new Error("Convex offline")),
-      update: vi.fn(),
       remove: vi.fn()
     };
 
@@ -122,7 +121,7 @@ describe("matchupRecordsStore", () => {
     expect(storage.getItem(MATCHUP_RECORDS_STORAGE_KEY)).toBeNull();
   });
 
-  it("updates a Convex-only record absent from local storage with normalized slots and rolls back on failure", async () => {
+  it("updates a Convex-only record via upsert, clears optional fields, and rolls back on failure", async () => {
     const storage = createMemoryStorage();
     const store = createMatchupRecordsStore({
       storage,
@@ -132,15 +131,19 @@ describe("matchupRecordsStore", () => {
     const convexOnlyRecord: MatchupRecord = {
       id: "remote-only-1",
       userPrimaryPokemon: "dragapult",
+      userSecondaryPokemon: "dusknoir",
       opponentPrimaryPokemon: "charizard",
+      opponentSecondaryPokemon: "pidgeot",
+      format: "H-on",
+      latestSet: "PBL",
+      notes: "initial notes",
       result: "win",
       createdAt: "2026-08-01T00:00:00.000Z",
       updatedAt: "2026-08-01T00:00:00.000Z"
     };
 
     const okRemote: MatchupRecordRemoteAdapter = {
-      upsert: vi.fn(),
-      update: vi.fn().mockResolvedValue(undefined),
+      upsert: vi.fn().mockResolvedValue(undefined),
       remove: vi.fn()
     };
 
@@ -148,32 +151,36 @@ describe("matchupRecordsStore", () => {
       "remote-only-1",
       {
         userPrimaryPokemon: "dragapult",
-        userSecondaryPokemon: "dusknoir",
+        userSecondaryPokemon: undefined,
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: undefined,
+        format: undefined,
+        latestSet: undefined,
+        notes: undefined,
         result: "tie"
       },
       okRemote,
       convexOnlyRecord
     );
 
-    expect(updated).toMatchObject({
+    expect(updated).toEqual({
       id: "remote-only-1",
-      userSecondaryPokemon: "dusknoir",
-      result: "tie"
+      userPrimaryPokemon: "dragapult",
+      userSecondaryPokemon: undefined,
+      opponentPrimaryPokemon: "charizard",
+      opponentSecondaryPokemon: undefined,
+      format: undefined,
+      latestSet: undefined,
+      notes: undefined,
+      result: "tie",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-12T12:00:00.000Z"
     });
-    expect(okRemote.update).toHaveBeenCalledWith(
-      "remote-only-1",
-      expect.objectContaining({
-        userPrimaryPokemon: "dragapult",
-        userSecondaryPokemon: "dusknoir",
-        result: "tie",
-        updatedAt: "2026-08-12T12:00:00.000Z"
-      })
-    );
+    expect(okRemote.upsert).toHaveBeenCalledWith(updated);
     expect(store.getSnapshot()).toHaveLength(1);
 
     const failingRemote: MatchupRecordRemoteAdapter = {
-      upsert: vi.fn(),
-      update: vi.fn().mockRejectedValue(new Error("Write rejected")),
+      upsert: vi.fn().mockRejectedValue(new Error("Write rejected")),
       remove: vi.fn().mockRejectedValue(new Error("Delete rejected"))
     };
 
@@ -226,8 +233,7 @@ describe("matchupRecordsStore", () => {
     };
 
     const remote: MatchupRecordRemoteAdapter = {
-      upsert: vi.fn(),
-      update: vi.fn().mockResolvedValue(undefined),
+      upsert: vi.fn().mockResolvedValue(undefined),
       remove: vi.fn()
     };
 
@@ -239,21 +245,16 @@ describe("matchupRecordsStore", () => {
     );
 
     expect(updated).toMatchObject({
+      id: "rec-shared",
       userPrimaryPokemon: "charizard",
       userSecondaryPokemon: "pidgeot",
       format: "H-on",
       notes: "fresh convex notes",
-      result: "tie"
+      result: "tie",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-15T10:00:00.000Z"
     });
-    expect(remote.update).toHaveBeenCalledWith(
-      "rec-shared",
-      expect.objectContaining({
-        format: "H-on",
-        notes: "fresh convex notes",
-        userSecondaryPokemon: "pidgeot",
-        result: "tie"
-      })
-    );
+    expect(remote.upsert).toHaveBeenCalledWith(updated);
     expect(store.getSnapshot()[0]?.notes).toBe("fresh convex notes");
   });
 });

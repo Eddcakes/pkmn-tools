@@ -219,6 +219,9 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
     devDependencies:
+      '@edge-runtime/vm':
+        specifier: ^5.0.0
+        version: 5.0.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -231,6 +234,9 @@ importers:
       babel-plugin-react-compiler:
         specifier: ^1.0.0
         version: 1.0.0
+      convex-test:
+        specifier: ^0.0.76
+        version: 0.0.76(convex@1.52.0(react@19.3.1))
       oxfmt:
         specifier: ^0.83.0
         version: 0.83.0
@@ -245,7 +251,7 @@ importers:
         version: 7.1.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0))
+        version: 5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0))
 
 packages:
 
@@ -319,6 +325,14 @@ packages:
     peerDependenciesMeta:
       react:
         optional: true
+
+  '@edge-runtime/primitives@6.0.0':
+    resolution: {integrity: sha512-FqoxaBT+prPBHBwE1WXS1ocnu/VLTQyZ6NMUBAdbP7N2hsFTTxMC/jMu2D/8GAlMQfxeuppcPuCUk/HO3fpIvA==}
+    engines: {node: '>=18'}
+
+  '@edge-runtime/vm@5.0.0':
+    resolution: {integrity: sha512-NKBGBSIKUG584qrS1tyxVpX/AKJKQw5HgjYEnPLC0QsTw79JrGn+qUr8CXFb955Iy7GUdiiUv1rJ6JBGvaKb6w==}
+    engines: {node: '>=18'}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -1419,6 +1433,11 @@ packages:
   client-only@0.0.1:
     resolution: {integrity: sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==}
 
+  convex-test@0.0.76:
+    resolution: {integrity: sha512-I0btEK1YAdqUMm056EEJOQk5IMmQvWlOg5jvPH7Q/yuw0M0RNQSmS+14s8VpAy5Lt3Ww9xUwt9JZtS7b6oAvPQ==}
+    peerDependencies:
+      convex: ^1.46.0
+
   convex@1.52.0:
     resolution: {integrity: sha512-2EXZvzLKsXIXqe9nA+1P51aDBw4E1pKIaR6MxrkwVQyqcXpei/6xY804Js60smYjX+bregNbL3LN64OQWyHuHw==}
     engines: {node: '>=22.0.0', npm: '>=7.0.0'}
@@ -1938,6 +1957,12 @@ snapshots:
       server-only: 0.0.1
     optionalDependencies:
       react: 19.3.1
+
+  '@edge-runtime/primitives@6.0.0': {}
+
+  '@edge-runtime/vm@5.0.0':
+    dependencies:
+      '@edge-runtime/primitives': 6.0.0
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -2608,6 +2633,10 @@ snapshots:
 
   client-only@0.0.1: {}
 
+  convex-test@0.0.76(convex@1.52.0(react@19.3.1)):
+    dependencies:
+      convex: 1.52.0(react@19.3.1)
+
   convex@1.52.0(react@19.3.1):
     dependencies:
       esbuild: 0.27.0
@@ -2994,7 +3023,7 @@ snapshots:
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
 
-  vitest@5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)):
+  vitest@5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.4(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0))
@@ -3011,6 +3040,7 @@ snapshots:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      '@edge-runtime/vm': 5.0.0
       '@types/node': 26.6.12
     transitivePeerDependencies:
       - msw

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryStorage } from "@/stores/reactiveStorage";
 import {
   createSavedDecksStore,
+  normalizeSavedDecks,
   SAVED_DECKS_STORAGE_KEY,
   type SavedDeck,
   type SavedDeckRemoteAdapter
@@ -44,7 +45,33 @@ describe("savedDecksStore", () => {
     expect(setItemSpy).not.toHaveBeenCalled();
   });
 
-  it("supports creating, editing Convex-only decks, clearing secondaryPokemon, and rolling back on failure", async () => {
+  it("normalizes and sorts remote decks identically via normalizeSavedDecks", () => {
+    const normalized = normalizeSavedDecks([
+      {
+        id: "older",
+        label: "Zard",
+        deckList: "4 Charmander SVI 4",
+        primaryPokemon: " Charizard ",
+        secondaryPokemon: " Pidgeot ",
+        createdAt: "2026-08-01T00:00:00.000Z",
+        updatedAt: "2026-08-01T00:00:00.000Z"
+      },
+      {
+        id: "newer",
+        label: "Pult",
+        deckList: "4 Dreepy TWM 128",
+        primaryPokemon: " Dragapult ",
+        createdAt: "2026-08-01T00:00:00.000Z",
+        updatedAt: "2026-08-10T00:00:00.000Z"
+      }
+    ]);
+
+    expect(normalized.map((d) => d.id)).toEqual(["newer", "older"]);
+    expect(normalized[0]?.primaryPokemon).toBe("dragapult");
+    expect(normalized[1]?.secondaryPokemon).toBe("pidgeot");
+  });
+
+  it("supports creating, editing Convex-only decks via upsert, clearing secondaryPokemon, and rolling back on failure", async () => {
     const storage = createMemoryStorage();
     const store = createSavedDecksStore({
       storage,
@@ -57,7 +84,6 @@ describe("savedDecksStore", () => {
 
     const remote: SavedDeckRemoteAdapter = {
       upsert: vi.fn().mockResolvedValue(undefined),
-      update: vi.fn().mockResolvedValue(undefined),
       remove: vi.fn().mockResolvedValue(undefined)
     };
 
@@ -103,22 +129,36 @@ describe("savedDecksStore", () => {
       convexOnlyDeck
     );
 
-    expect(updated?.secondaryPokemon).toBeUndefined();
-    expect(remote.update).toHaveBeenCalledWith(
-      "remote-deck-2",
-      expect.objectContaining({
-        label: "Pure Gardevoir",
-        primaryPokemon: "gardevoir",
-        secondaryPokemon: undefined,
-        hasSecondaryPokemonUpdate: true
-      })
-    );
+    expect(updated).toEqual({
+      id: "remote-deck-2",
+      label: "Pure Gardevoir",
+      deckList: "4 Ralts SVI 84",
+      primaryPokemon: "gardevoir",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-10T10:00:00.000Z"
+    });
+    expect(updated && "secondaryPokemon" in updated).toBe(false);
+    expect(remote.upsert).toHaveBeenLastCalledWith(updated);
 
     const failingRemote: SavedDeckRemoteAdapter = {
       upsert: vi.fn().mockRejectedValue(new Error("Boom")),
-      update: vi.fn().mockRejectedValue(new Error("Boom")),
       remove: vi.fn().mockRejectedValue(new Error("Boom"))
     };
+
+    await expect(
+      store.update(
+        "remote-deck-2",
+        {
+          label: "Will Roll Back",
+          deckList: "4 Ralts SVI 84"
+        },
+        failingRemote,
+        updated ?? undefined
+      )
+    ).rejects.toThrow("Boom");
+    expect(
+      store.getSnapshot().find((d) => d.id === "remote-deck-2")?.label
+    ).toBe("Pure Gardevoir");
 
     await expect(store.remove("deck-1", failingRemote)).rejects.toThrow("Boom");
     expect(store.getSnapshot().some((d) => d.id === "deck-1")).toBe(true);
@@ -154,8 +194,7 @@ describe("savedDecksStore", () => {
     };
 
     const remote: SavedDeckRemoteAdapter = {
-      upsert: vi.fn(),
-      update: vi.fn().mockResolvedValue(undefined),
+      upsert: vi.fn().mockResolvedValue(undefined),
       remove: vi.fn()
     };
 
@@ -169,19 +208,16 @@ describe("savedDecksStore", () => {
       liveConvexDeck
     );
 
-    expect(updated).toMatchObject({
+    expect(updated).toEqual({
+      id: "deck-shared",
       label: "Updated Label",
+      deckList: "4 Charmander SVI 4",
+      primaryPokemon: "charizard",
       secondaryPokemon: "dusknoir",
-      createdAt: "2026-08-02T00:00:00.000Z"
+      createdAt: "2026-08-02T00:00:00.000Z",
+      updatedAt: "2026-08-15T10:00:00.000Z"
     });
-    expect(remote.update).toHaveBeenCalledWith(
-      "deck-shared",
-      expect.objectContaining({
-        label: "Updated Label",
-        secondaryPokemon: "dusknoir",
-        hasSecondaryPokemonUpdate: false
-      })
-    );
+    expect(remote.upsert).toHaveBeenCalledWith(updated);
     expect(store.getSnapshot()[0]?.secondaryPokemon).toBe("dusknoir");
   });
 });

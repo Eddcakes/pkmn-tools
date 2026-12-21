@@ -13,6 +13,7 @@ import type * as http from "../http.js";
 import type * as matchupCatalog from "../matchupCatalog.js";
 import type * as matchupRecords from "../matchupRecords.js";
 import type * as matchupSettings from "../matchupSettings.js";
+import type * as model_userPersistence from "../model/userPersistence.js";
 import type * as savedDecks from "../savedDecks.js";
 import type * as syncLocalData from "../syncLocalData.js";
 
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   matchupCatalog: typeof matchupCatalog;
   matchupRecords: typeof matchupRecords;
   matchupSettings: typeof matchupSettings;
+  "model/userPersistence": typeof model_userPersistence;
   savedDecks: typeof savedDecks;
   syncLocalData: typeof syncLocalData;
 }>;

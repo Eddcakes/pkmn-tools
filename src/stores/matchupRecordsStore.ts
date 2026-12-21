@@ -28,21 +28,8 @@ export interface UpdateMatchupRecordInput {
   notes?: string;
 }
 
-export interface NormalizedMatchupRecordUpdate {
-  userPrimaryPokemon: string;
-  userSecondaryPokemon?: string;
-  opponentPrimaryPokemon: string;
-  opponentSecondaryPokemon?: string;
-  format?: string;
-  latestSet?: string;
-  result: MatchupResult;
-  notes?: string;
-  updatedAt: string;
-}
-
 export interface MatchupRecordRemoteAdapter {
   upsert: (record: MatchupRecord) => Promise<void>;
-  update: (id: string, updates: NormalizedMatchupRecordUpdate) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -204,17 +191,7 @@ export function createMatchupRecordsStore(
 
     if (remote) {
       try {
-        await remote.update(id, {
-          userPrimaryPokemon: updatedRecord.userPrimaryPokemon,
-          userSecondaryPokemon: updatedRecord.userSecondaryPokemon,
-          opponentPrimaryPokemon: updatedRecord.opponentPrimaryPokemon,
-          opponentSecondaryPokemon: updatedRecord.opponentSecondaryPokemon,
-          format: updatedRecord.format,
-          latestSet: updatedRecord.latestSet,
-          result: updatedRecord.result,
-          notes: updatedRecord.notes,
-          updatedAt: updatedRecord.updatedAt ?? updatedRecord.createdAt
-        });
+        await remote.upsert(updatedRecord);
       } catch (error) {
         valueStore.restoreRaw(previousRaw);
         throw error;

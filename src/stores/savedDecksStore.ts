@@ -29,19 +29,8 @@ export interface UpdateSavedDeckInput {
   secondaryPokemon?: string | null;
 }
 
-export interface NormalizedSavedDeckUpdate {
-  label: string;
-  deckList: string;
-  primaryPokemon: string;
-  secondaryPokemon?: string;
-  hasPrimaryPokemonUpdate: boolean;
-  hasSecondaryPokemonUpdate: boolean;
-  updatedAt: string;
-}
-
 export interface SavedDeckRemoteAdapter {
   upsert: (deck: SavedDeck) => Promise<void>;
-  update: (id: string, updates: NormalizedSavedDeckUpdate) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -107,7 +96,7 @@ function sortSavedDecks(decks: SavedDeck[]): SavedDeck[] {
   );
 }
 
-function normalizeSavedDecks(rawDecks: unknown): SavedDeck[] {
+export function normalizeSavedDecks(rawDecks: unknown): SavedDeck[] {
   if (!Array.isArray(rawDecks)) {
     return EMPTY_SAVED_DECKS;
   }
@@ -221,15 +210,7 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
 
     if (remote) {
       try {
-        await remote.update(id, {
-          label: updatedDeck.label,
-          deckList: updatedDeck.deckList,
-          primaryPokemon: nextPrimaryPokemon,
-          secondaryPokemon: nextSecondaryPokemon,
-          hasPrimaryPokemonUpdate,
-          hasSecondaryPokemonUpdate,
-          updatedAt
-        });
+        await remote.upsert(updatedDeck);
       } catch (error) {
         valueStore.restoreRaw(previousRaw);
         throw error;
