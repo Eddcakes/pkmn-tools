@@ -2,22 +2,27 @@ import { useState } from "react";
 
 import { Alert } from "@/components";
 import { PreviewCard } from "@/components/PreviewCard";
+import type {
+  ComparisonCard,
+  CountDeviationTier
+} from "@/utils/deckComparison";
 
-// Color configuration for count differences
-const COUNT_COLORS = {
+const COUNT_COLORS: Record<CountDeviationTier, string> = {
   muchLower: "bg-rose-100",
   lower: "bg-rose-50",
   average: "",
   higher: "bg-emerald-50",
-  muchHigher: "bg-emerald-100"
-} as const;
+  muchHigher: "bg-emerald-100",
+  none: ""
+};
 
-interface ComparisonCard {
-  cardId: string;
-  displayName: string;
-  category: string;
-  counts: Record<string, number>;
-}
+const LEGEND_ITEMS = [
+  { label: "Much Lower", swatch: COUNT_COLORS.muchLower },
+  { label: "Lower", swatch: COUNT_COLORS.lower },
+  { label: "Average", swatch: "bg-gray-200" },
+  { label: "Higher", swatch: COUNT_COLORS.higher },
+  { label: "Much Higher", swatch: COUNT_COLORS.muchHigher }
+];
 
 interface DeckInfo {
   id: string;
@@ -29,65 +34,6 @@ interface ComparisonTableProps {
   decks: DeckInfo[];
 }
 
-function calculateCountStatistics(counts: number[]): {
-  average: number;
-  min: number;
-  max: number;
-} {
-  if (counts.length === 0) {
-    return { average: 0, min: 0, max: 0 };
-  }
-
-  // Include all counts (including zeros) for proper comparison
-  const sum = counts.reduce((acc, count) => acc + count, 0);
-  const average = sum / counts.length;
-  const min = Math.min(...counts);
-  const max = Math.max(...counts);
-
-  return { average, min, max };
-}
-
-function getCountColorClass(
-  count: number,
-  statistics: { average: number; min: number; max: number }
-): string {
-  if (count === 0 || statistics.average === 0) {
-    return "";
-  }
-
-  const { average, min, max } = statistics;
-  const range = max - min;
-
-  // If all counts are the same, no colouring
-  if (range === 0) {
-    return "";
-  }
-
-  const deviation = count - average;
-  const normalizedDeviation = deviation / (range / 2); // Normalize to -1 to 1 range
-
-  if (normalizedDeviation <= -0.6) {
-    return COUNT_COLORS.muchLower;
-  } else if (normalizedDeviation <= -0.2) {
-    return COUNT_COLORS.lower;
-  } else if (normalizedDeviation >= 0.6) {
-    return COUNT_COLORS.muchHigher;
-  } else if (normalizedDeviation >= 0.2) {
-    return COUNT_COLORS.higher;
-  }
-
-  return COUNT_COLORS.average;
-}
-
-function areCountsIdentical(
-  comparisonCard: ComparisonCard,
-  deckIds: string[]
-): boolean {
-  const counts = deckIds.map((deckId) => comparisonCard.counts[deckId] || 0);
-  const firstCount = counts[0];
-  return counts.every((count) => count === firstCount);
-}
-
 export function ComparisonTable({
   comparisonData,
   decks
@@ -95,15 +41,8 @@ export function ComparisonTable({
   const [highlightDifferences, setHighlightDifferences] = useState(false);
   const [hideIdenticalRows, setHideIdenticalRows] = useState(false);
 
-  // Filter comparison data based on hideIdenticalRows setting
-  const filteredComparisonData = hideIdenticalRows
-    ? comparisonData.filter(
-        (item) =>
-          !areCountsIdentical(
-            item,
-            decks.map((d) => d.id)
-          )
-      )
+  const visibleRows = hideIdenticalRows
+    ? comparisonData.filter((item) => !item.isIdentical)
     : comparisonData;
 
   return (
@@ -144,34 +83,12 @@ export function ComparisonTable({
             </span>
           </div>
           <div className="flex flex-wrap gap-4 text-xs">
-            <div className="flex items-center gap-1">
-              <div
-                className={`w-4 h-4 ${COUNT_COLORS.muchLower} rounded border`}
-              ></div>
-              <span className="text-gray-700">Much Lower</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div
-                className={`w-4 h-4 ${COUNT_COLORS.lower} rounded border`}
-              ></div>
-              <span className="text-gray-700">Lower</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-4 bg-gray-200 rounded border"></div>
-              <span className="text-gray-700">Average</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div
-                className={`w-4 h-4 ${COUNT_COLORS.higher} rounded border`}
-              ></div>
-              <span className="text-gray-700">Higher</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div
-                className={`w-4 h-4 ${COUNT_COLORS.muchHigher} rounded border`}
-              ></div>
-              <span className="text-gray-700">Much Higher</span>
-            </div>
+            {LEGEND_ITEMS.map(({ label, swatch }) => (
+              <div key={label} className="flex items-center gap-1">
+                <div className={`w-4 h-4 ${swatch} rounded border`} />
+                <span className="text-gray-700">{label}</span>
+              </div>
+            ))}
           </div>
         </Alert>
       )}
@@ -195,50 +112,41 @@ export function ComparisonTable({
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredComparisonData.map((item, index) => {
-                // Calculate statistics for this row when highlighting is enabled
-                const deckIds = decks.map((d) => d.id);
-                const counts = deckIds.map(
-                  (deckId) => item.counts[deckId] || 0
-                );
-                const statistics = highlightDifferences
-                  ? calculateCountStatistics(counts)
-                  : null;
-
-                return (
-                  <tr
-                    key={item.cardId}
-                    className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
+              {visibleRows.map((item, index) => (
+                <tr
+                  key={item.cardId}
+                  className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                >
+                  <td
+                    aria-label={item.displayName}
+                    className="px-6 py-4 text-sm text-gray-900 border-b border-gray-200"
                   >
-                    <td
-                      aria-label={item.displayName}
-                      className="px-6 py-4 text-sm text-gray-900 border-b border-gray-200"
+                    <PreviewCard
+                      cardName={item.displayName}
+                      imageUrl={item.previewImageUrl}
                     >
-                      <PreviewCard cardName={item.displayName}>
-                        <span className="hover:text-blue-600 hover:underline transition-colors">
-                          {item.displayName}
-                        </span>
-                      </PreviewCard>
-                    </td>
-                    {decks.map((deck) => {
-                      const count = item.counts[deck.id] || 0;
-                      const colorClass =
-                        highlightDifferences && statistics
-                          ? getCountColorClass(count, statistics)
-                          : "";
+                      <span className="hover:text-blue-600 hover:underline transition-colors">
+                        {item.displayName}
+                      </span>
+                    </PreviewCard>
+                  </td>
+                  {decks.map((deck) => {
+                    const count = item.counts[deck.id] ?? 0;
+                    const colorClass = highlightDifferences
+                      ? COUNT_COLORS[item.countTiers[deck.id] ?? "none"]
+                      : "";
 
-                      return (
-                        <td
-                          key={deck.id}
-                          className={`px-6 py-4 text-sm text-gray-900 text-center border-b border-gray-200 ${colorClass}`}
-                        >
-                          {count || ""}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
+                    return (
+                      <td
+                        key={deck.id}
+                        className={`px-6 py-4 text-sm text-gray-900 text-center border-b border-gray-200 ${colorClass}`}
+                      >
+                        {count || ""}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
