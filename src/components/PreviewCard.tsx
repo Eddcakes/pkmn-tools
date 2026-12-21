@@ -1,10 +1,9 @@
 "use client";
 
+import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
 
-import { useTooltip } from "../hooks/useTooltip";
 import { PreviewImage } from "./PreviewImage";
-import { Tooltip } from "./Tooltip";
 
 interface PreviewCardProps {
   cardName: string;
@@ -17,37 +16,27 @@ export function PreviewCard({
   imageUrl,
   children
 }: PreviewCardProps) {
-  const {
-    isVisible,
-    position,
-    triggerRef,
-    handleMouseEnter,
-    handleMouseLeave
-  } = useTooltip<HTMLSpanElement>({
-    delay: 300,
-    offset: 10,
-    tooltipWidth: 250,
-    tooltipHeight: 350
-  });
+  if (!imageUrl) {
+    return <span className="cursor-default">{children}</span>;
+  }
 
   return (
-    <>
-      <div className="h-full items-center">
-        <span
-          ref={imageUrl ? triggerRef : undefined}
-          onMouseEnter={imageUrl ? handleMouseEnter : undefined}
-          onMouseLeave={imageUrl ? handleMouseLeave : undefined}
-          className={imageUrl ? "cursor-help" : "cursor-default"}
+    <BaseTooltip.Root disableHoverablePopup>
+      <BaseTooltip.Trigger delay={300} className="cursor-help text-left">
+        {children}
+      </BaseTooltip.Trigger>
+      <BaseTooltip.Portal>
+        <BaseTooltip.Positioner
+          side="right"
+          sideOffset={10}
+          collisionPadding={12}
+          className="z-50 pointer-events-none"
         >
-          {children}
-        </span>
-      </div>
-
-      {imageUrl && (
-        <Tooltip isVisible={isVisible} position={position}>
-          <PreviewImage imageUrl={imageUrl} cardName={cardName} />
-        </Tooltip>
-      )}
-    </>
+          <BaseTooltip.Popup className="bg-white border border-gray-300 rounded-lg shadow-lg p-2">
+            <PreviewImage imageUrl={imageUrl} cardName={cardName} />
+          </BaseTooltip.Popup>
+        </BaseTooltip.Positioner>
+      </BaseTooltip.Portal>
+    </BaseTooltip.Root>
   );
 }

@@ -1,3 +1,4 @@
+import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { useState } from "react";
 
 import { Alert } from "@/components";
@@ -93,65 +94,67 @@ export function ComparisonTable({
         </Alert>
       )}
 
-      <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200">
-                  Card Name
-                </th>
-                {decks.map((deck) => (
-                  <th
-                    key={deck.id}
-                    className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200"
-                  >
-                    {deck.label}
+      <BaseTooltip.Provider delay={300}>
+        <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200">
+                    Card Name
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {visibleRows.map((item, index) => (
-                <tr
-                  key={item.cardId}
-                  className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
-                >
-                  <td
-                    aria-label={item.displayName}
-                    className="px-6 py-4 text-sm text-gray-900 border-b border-gray-200"
-                  >
-                    <PreviewCard
-                      cardName={item.displayName}
-                      imageUrl={item.previewImageUrl}
+                  {decks.map((deck) => (
+                    <th
+                      key={deck.id}
+                      className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200"
                     >
-                      <span className="hover:text-blue-600 hover:underline transition-colors">
-                        {item.displayName}
-                      </span>
-                    </PreviewCard>
-                  </td>
-                  {decks.map((deck) => {
-                    const cell = item.cells[deck.id];
-                    const count = cell?.count ?? 0;
-                    const colorClass = highlightDifferences
-                      ? COUNT_COLORS[cell?.tier ?? "none"]
-                      : "";
-
-                    return (
-                      <td
-                        key={deck.id}
-                        className={`px-6 py-4 text-sm text-gray-900 text-center border-b border-gray-200 ${colorClass}`}
-                      >
-                        {count || ""}
-                      </td>
-                    );
-                  })}
+                      {deck.label}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {visibleRows.map((item, index) => (
+                  <tr
+                    key={item.cardId}
+                    className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                  >
+                    <td
+                      aria-label={item.displayName}
+                      className="px-6 py-4 text-sm text-gray-900 border-b border-gray-200"
+                    >
+                      <PreviewCard
+                        cardName={item.displayName}
+                        imageUrl={item.previewImageUrl}
+                      >
+                        <span className="hover:text-blue-600 hover:underline transition-colors">
+                          {item.displayName}
+                        </span>
+                      </PreviewCard>
+                    </td>
+                    {decks.map((deck) => {
+                      const cell = item.cells[deck.id];
+                      const count = cell?.count ?? 0;
+                      const colorClass = highlightDifferences
+                        ? COUNT_COLORS[cell?.tier ?? "none"]
+                        : "";
+
+                      return (
+                        <td
+                          key={deck.id}
+                          className={`px-6 py-4 text-sm text-gray-900 text-center border-b border-gray-200 ${colorClass}`}
+                        >
+                          {count || ""}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      </BaseTooltip.Provider>
     </div>
   );
 }
