@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { useSavedDecks } from "@/hooks/useSavedDecks";
-import { validateSavedDeckDraft } from "@/stores/savedDecksStore";
+import { useSavedDecks } from "@/hooks/useUserPersistence";
+import { validateSavedDeckDraft } from "@/stores/userPersistence";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";

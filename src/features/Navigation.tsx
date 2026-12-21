@@ -3,9 +3,10 @@
 import { usePathname } from "next/navigation";
 import { type ComponentType, useState } from "react";
 
+import { useSyncOnLogin } from "@/hooks/useUserPersistence";
+
 import { CrossIcon, MenuIcon } from "../components/Icons";
 import { Link } from "../components/Link";
-import { useSyncOnLogin } from "../hooks/useSyncOnLogin";
 import { AuthButton } from "./AuthButton";
 
 interface NavigationItem {

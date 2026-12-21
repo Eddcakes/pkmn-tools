@@ -13,12 +13,10 @@ import { PkmnSelector } from "@/components/PkmnSelector";
 import { Select, type SelectOption } from "@/components/Select";
 import {
   type CreateMatchupRecordInput,
-  validateMatchupRecordDraft
-} from "@/stores/matchupRecordsStore";
-import {
   type MatchupSettings,
-  updateRecentPokemonSettings
-} from "@/stores/matchupSettingsStore";
+  updateRecentPokemonSettings,
+  validateMatchupRecordDraft
+} from "@/stores/userPersistence";
 import type { MatchupPokemonGroups } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 

@@ -1,7 +1,7 @@
 import { type SubmitEvent, useId, useState } from "react";
 
 import { Alert } from "@/components/Alert";
-import type { MatchupSettings } from "@/stores/matchupSettingsStore";
+import type { MatchupSettings } from "@/stores/userPersistence";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";

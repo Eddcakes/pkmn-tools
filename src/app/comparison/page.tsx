@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Alert, Card, Link } from "@/components";
-import type { SavedDeck } from "@/stores/savedDecksStore";
+import type { SavedDeck } from "@/stores/userPersistence";
 
 import { Button } from "../../components/Button";
 import { PkmnSelector } from "../../components/PkmnSelector";

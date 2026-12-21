@@ -1,7 +1,7 @@
 "use client";
 
-import { useSavedDecks } from "@/hooks/useSavedDecks";
-import type { SavedDeck } from "@/stores/savedDecksStore";
+import { useSavedDecks } from "@/hooks/useUserPersistence";
+import type { SavedDeck } from "@/stores/userPersistence";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";

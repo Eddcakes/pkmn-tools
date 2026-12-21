@@ -11,8 +11,10 @@ import { MatchupRecordsList } from "@/features/MatchupRecordsList";
 import { MatchupSettingsModal } from "@/features/MatchupSettingsModal";
 import { useMatchupCatalog } from "@/hooks/useMatchupCatalog";
 import { useMatchupRecordFilters } from "@/hooks/useMatchupRecordFilters";
-import { useMatchupRecords } from "@/hooks/useMatchupRecords";
-import { useMatchupSettings } from "@/hooks/useMatchupSettings";
+import {
+  useMatchupRecords,
+  useMatchupSettings
+} from "@/hooks/useUserPersistence";
 import { buildPokemonGroups } from "@/utils/deckArchetype";
 import {
   filterMatchupRecords,
@@ -25,9 +27,18 @@ import {
 } from "@/utils/matchupRecords";
 
 function MatchupRecordsPageContent() {
-  const { records, saveRecord, updateRecord, deleteRecord } =
-    useMatchupRecords();
-  const { settings, saveSettings } = useMatchupSettings();
+  const {
+    records,
+    saveRecord,
+    updateRecord,
+    deleteRecord,
+    isLoading: isRecordsLoading
+  } = useMatchupRecords();
+  const {
+    settings,
+    saveSettings,
+    isLoading: isSettingsLoading
+  } = useMatchupSettings();
   const { formats, latestSets } = useMatchupCatalog();
   const {
     filters,
@@ -94,18 +105,9 @@ function MatchupRecordsPageContent() {
     ]
   );
 
-  const sortedRecords = useMemo(
-    () =>
-      records.toSorted(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      ),
-    [records]
-  );
-
   const filteredRecords = useMemo(
-    () => filterMatchupRecords(sortedRecords, filters),
-    [sortedRecords, filters]
+    () => filterMatchupRecords(records, filters),
+    [records, filters]
   );
 
   const chartData = useMemo(
@@ -153,6 +155,14 @@ function MatchupRecordsPageContent() {
     setDeckFilters(deck, { history: "push" });
     setShowFilters(true);
   };
+
+  if (isRecordsLoading || isSettingsLoading) {
+    return (
+      <div className="p-8 max-w-6xl mx-auto">
+        <div className="text-center">Loading matchup records...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-6xl mx-auto">

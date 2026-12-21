@@ -4,7 +4,7 @@ import {
   type CreateSavedDeckInput,
   type SavedDeck,
   validateSavedDeckDraft
-} from "@/stores/savedDecksStore";
+} from "@/stores/userPersistence";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";

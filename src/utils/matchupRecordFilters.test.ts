@@ -22,7 +22,8 @@ const SAMPLE_RECORDS: MatchupRecord[] = [
     format: "H-on",
     latestSet: "PBL",
     result: "win",
-    createdAt: "2026-08-10T14:30:00.000Z"
+    createdAt: "2026-08-10T14:30:00.000Z",
+    updatedAt: "2026-08-10T14:30:00.000Z"
   },
   {
     id: "2",
@@ -33,7 +34,8 @@ const SAMPLE_RECORDS: MatchupRecord[] = [
     format: "G-on",
     latestSet: "CRI",
     result: "loss",
-    createdAt: "2026-08-20T18:00:00.000Z"
+    createdAt: "2026-08-20T18:00:00.000Z",
+    updatedAt: "2026-08-20T18:00:00.000Z"
   }
 ];
 
