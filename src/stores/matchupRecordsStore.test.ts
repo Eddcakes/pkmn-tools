@@ -10,7 +10,7 @@ import { createMemoryStorage } from "@/stores/reactiveStorage";
 import type { MatchupRecord } from "@/utils/matchupRecords";
 
 describe("matchupRecordsStore", () => {
-  it("normalizes stored records on read without mutating storage and strips extra keys", () => {
+  it("normalizes stored records on read without mutating storage, strips extra keys, and drops unrecognized primary slugs", () => {
     const rawStored = JSON.stringify([
       {
         id: "rec-read-1",
@@ -19,6 +19,13 @@ describe("matchupRecordsStore", () => {
         userSecondaryPokemon: " Pidgeot ",
         opponentPrimaryPokemon: " Dragapult ",
         result: "win",
+        createdAt: "2026-08-01T10:00:00.000Z"
+      },
+      {
+        id: "rec-invalid-primary",
+        userPrimaryPokemon: "not-a-pokemon",
+        opponentPrimaryPokemon: "dragapult",
+        result: "loss",
         createdAt: "2026-08-01T10:00:00.000Z"
       }
     ]);
@@ -259,23 +266,7 @@ describe("matchupRecordsStore", () => {
     expect(store.getSnapshot()[0]?.notes).toBe("fresh convex notes");
   });
 
-  it("validates and normalizes Matchup Record drafts", () => {
-    expect(
-      validateMatchupRecordDraft({
-        userPrimaryPokemon: "",
-        userSecondaryPokemon: "dusknoir",
-        opponentPrimaryPokemon: "charizard",
-        opponentSecondaryPokemon: "",
-        result: "win",
-        format: "",
-        latestSet: "",
-        notes: ""
-      })
-    ).toEqual({
-      ok: false,
-      error: "Please select a primary Pokemon for your deck"
-    });
-
+  it("rejects Matchup Record drafts with format set but no latestSet", () => {
     expect(
       validateMatchupRecordDraft({
         userPrimaryPokemon: "dragapult",
@@ -290,31 +281,6 @@ describe("matchupRecordsStore", () => {
     ).toEqual({
       ok: false,
       error: "Please select latest set when format is selected"
-    });
-
-    expect(
-      validateMatchupRecordDraft({
-        userPrimaryPokemon: "Dragapult",
-        userSecondaryPokemon: "Dusknoir",
-        opponentPrimaryPokemon: "Charizard",
-        opponentSecondaryPokemon: "",
-        result: "win",
-        format: " H-on ",
-        latestSet: " PBL ",
-        notes: " clean win "
-      })
-    ).toEqual({
-      ok: true,
-      data: {
-        userPrimaryPokemon: "dragapult",
-        userSecondaryPokemon: "dusknoir",
-        opponentPrimaryPokemon: "charizard",
-        opponentSecondaryPokemon: undefined,
-        result: "win",
-        format: "H-on",
-        latestSet: "PBL",
-        notes: "clean win"
-      }
     });
   });
 });

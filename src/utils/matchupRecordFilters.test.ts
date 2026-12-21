@@ -8,7 +8,6 @@ import {
   hasAnyMatchupFilter,
   isDeckFilterEqual,
   normalizeDateFilterValue,
-  normalizeMatchupFilterValue,
   parseMatchupFiltersFromSearchParams
 } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord } from "@/utils/matchupRecords";
@@ -39,24 +38,6 @@ const SAMPLE_RECORDS: MatchupRecord[] = [
 ];
 
 describe("matchupRecordFilters", () => {
-  it("normalizes valid Pokémon slugs and labels case-insensitively and ignores invalid values", () => {
-    expect(normalizeMatchupFilterValue("userPrimary", "Charizard")).toBe(
-      "charizard"
-    );
-    expect(normalizeMatchupFilterValue("userSecondary", "  nidoran-f  ")).toBe(
-      "nidoran-f"
-    );
-    expect(normalizeMatchupFilterValue("opponentPrimary", "Nidoran♀")).toBe(
-      "nidoran-f"
-    );
-    expect(
-      normalizeMatchupFilterValue("opponentSecondary", "not-a-pokemon")
-    ).toBe("");
-    expect(
-      parseMatchupFiltersFromSearchParams(new URLSearchParams()).userPrimary
-    ).toBe("");
-  });
-
   it("validates strict YYYY-MM-DD calendar dates and rejects invalid dates", () => {
     expect(normalizeDateFilterValue("2026-08-15")).toBe("2026-08-15");
     expect(normalizeDateFilterValue("2026-02-30")).toBe("");

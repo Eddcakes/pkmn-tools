@@ -5,7 +5,6 @@ export { POKEMON_VISIBLE_OPTIONS };
 export interface PokemonOption {
   value: string;
   label: string;
-  show?: boolean;
 }
 
 export interface PokemonOptionGroup {
@@ -31,7 +30,7 @@ export function normalizePokemonSlug(
   return normalized ? POKEMON_SLUG_LOOKUP.get(normalized) : undefined;
 }
 
-export function getPokemonLabel(value?: string): string | undefined {
+function getPokemonLabel(value?: string): string | undefined {
   const slug = normalizePokemonSlug(value);
   return slug ? POKEMON_LABEL_BY_SLUG.get(slug) : undefined;
 }
@@ -57,8 +56,7 @@ export function formatDeckDisplayLabel(
 }
 
 export function buildPokemonGroups(
-  recentValues: string[],
-  recentGroupLabel = "Recent"
+  recentValues: string[]
 ): PokemonOptionGroup[] {
   const seen = new Set<string>();
   const recentOptions: PokemonOption[] = [];
@@ -73,7 +71,7 @@ export function buildPokemonGroups(
 
   return [
     ...(recentOptions.length > 0
-      ? [{ label: recentGroupLabel, options: recentOptions }]
+      ? [{ label: "Recent", options: recentOptions }]
       : []),
     { label: "All Pokemon", options: POKEMON_VISIBLE_OPTIONS }
   ];

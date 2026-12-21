@@ -104,8 +104,8 @@ export function validateMatchupRecordDraft(
     return { ok: false, error: "Please select match result" };
   }
 
-  const format = draft.format.trim();
-  const latestSet = draft.latestSet.trim();
+  const format = normalizeOptionalString(draft.format);
+  const latestSet = normalizeOptionalString(draft.latestSet);
   if (format && !latestSet) {
     return {
       ok: false,
@@ -121,9 +121,9 @@ export function validateMatchupRecordDraft(
       opponentPrimaryPokemon: opponentPrimary,
       opponentSecondaryPokemon: opponentSecondary,
       result: draft.result,
-      format: format || undefined,
-      latestSet: latestSet || undefined,
-      notes: draft.notes.trim() || undefined
+      format,
+      latestSet,
+      notes: normalizeOptionalString(draft.notes)
     }
   };
 }
@@ -167,9 +167,9 @@ function parseStoredRecords(raw: string): MatchupRecord[] {
       return (
         typeof candidate.id === "string" &&
         typeof candidate.userPrimaryPokemon === "string" &&
-        candidate.userPrimaryPokemon.trim().length > 0 &&
+        Boolean(normalizePokemonSlug(candidate.userPrimaryPokemon)) &&
         typeof candidate.opponentPrimaryPokemon === "string" &&
-        candidate.opponentPrimaryPokemon.trim().length > 0 &&
+        Boolean(normalizePokemonSlug(candidate.opponentPrimaryPokemon)) &&
         isValidResult(candidate.result) &&
         typeof candidate.createdAt === "string"
       );

@@ -75,25 +75,6 @@ export function EditMatchupRecordModal({
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState("");
 
-  const handleDeckPokemonChange = (value: string, name?: string) => {
-    switch (name) {
-      case "editUserPrimaryPokemon":
-        setUserPrimaryPokemon(value);
-        break;
-      case "editUserSecondaryPokemon":
-        setUserSecondaryPokemon(value);
-        break;
-      case "editOpponentPrimaryPokemon":
-        setOpponentPrimaryPokemon(value);
-        break;
-      case "editOpponentSecondaryPokemon":
-        setOpponentSecondaryPokemon(value);
-        break;
-      default:
-        break;
-    }
-  };
-
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!record) return;
@@ -189,7 +170,7 @@ export function EditMatchupRecordModal({
             id="edit-user-primary-pokemon"
             name="editUserPrimaryPokemon"
             value={userPrimaryPokemon}
-            onChange={handleDeckPokemonChange}
+            onChange={setUserPrimaryPokemon}
             groups={userPrimaryGroups}
             label="Primary Pokemon"
             hideLabel
@@ -201,7 +182,7 @@ export function EditMatchupRecordModal({
             id="edit-user-secondary-pokemon"
             name="editUserSecondaryPokemon"
             value={userSecondaryPokemon}
-            onChange={handleDeckPokemonChange}
+            onChange={setUserSecondaryPokemon}
             groups={userSecondaryGroups}
             label="Secondary Pokemon (Optional)"
             hideLabel
@@ -218,7 +199,7 @@ export function EditMatchupRecordModal({
             id="edit-opponent-primary-pokemon"
             name="editOpponentPrimaryPokemon"
             value={opponentPrimaryPokemon}
-            onChange={handleDeckPokemonChange}
+            onChange={setOpponentPrimaryPokemon}
             groups={opponentPrimaryGroups}
             label="Primary Pokemon"
             hideLabel
@@ -230,7 +211,7 @@ export function EditMatchupRecordModal({
             id="edit-opponent-secondary-pokemon"
             name="editOpponentSecondaryPokemon"
             value={opponentSecondaryPokemon}
-            onChange={handleDeckPokemonChange}
+            onChange={setOpponentSecondaryPokemon}
             groups={opponentSecondaryGroups}
             label="Secondary Pokemon (Optional)"
             hideLabel
