@@ -1,146 +1,68 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-import { formatDeckDisplayLabel } from "@/utils/deckArchetype";
+import { createReactiveValueStore } from "@/stores/reactiveStorage";
 import {
-  hasAnyDeckFilter,
   isDeckFilterEqual,
   type MatchupDeckFilters
 } from "@/utils/matchupRecordFilters";
-import type { MatchupChartData } from "@/utils/matchupRecords";
+import {
+  buildMatchupChart,
+  type MatchupRecord,
+  type WinRateTier
+} from "@/utils/matchupRecords";
 
 interface MatchupChartProps {
-  data: MatchupChartData;
+  records: MatchupRecord[];
   activeDeckFilters: MatchupDeckFilters;
   onToggleCell?: (deck: MatchupDeckFilters, isCurrentlyActive: boolean) => void;
 }
 
-// Colour configuration for win rates
-const WIN_RATE_COLORS = {
+const WIN_RATE_COLORS: Record<WinRateTier, string> = {
   veryLow: "bg-red-200",
   low: "bg-red-100",
   belowAverage: "bg-rose-50",
   average: "bg-gray-50",
   aboveAverage: "bg-emerald-50",
   high: "bg-emerald-100",
-  veryHigh: "bg-emerald-200"
-} as const;
+  veryHigh: "bg-emerald-200",
+  noData: "bg-gray-100"
+};
 
-const SHOW_COUNTS_STORAGE_KEY = "matchup-chart-show-counts";
+const LEGEND_ITEMS: Array<{ label: string; tier: WinRateTier }> = [
+  { label: "< 20%", tier: "veryLow" },
+  { label: "20-35%", tier: "low" },
+  { label: "35-45%", tier: "belowAverage" },
+  { label: "45-55%", tier: "average" },
+  { label: "55-65%", tier: "aboveAverage" },
+  { label: "65-80%", tier: "high" },
+  { label: "≥ 80%", tier: "veryHigh" },
+  { label: "No Data", tier: "noData" }
+];
 
-function getWinRateColorClass(winRate: number): string {
-  if (winRate < 0) {
-    return "bg-gray-100";
-  }
-
-  if (winRate >= 0.8) {
-    return WIN_RATE_COLORS.veryHigh;
-  } else if (winRate >= 0.65) {
-    return WIN_RATE_COLORS.high;
-  } else if (winRate >= 0.55) {
-    return WIN_RATE_COLORS.aboveAverage;
-  } else if (winRate >= 0.45) {
-    return WIN_RATE_COLORS.average;
-  } else if (winRate >= 0.35) {
-    return WIN_RATE_COLORS.belowAverage;
-  } else if (winRate >= 0.2) {
-    return WIN_RATE_COLORS.low;
-  } else {
-    return WIN_RATE_COLORS.veryLow;
-  }
-}
-
-function formatWinRate(winRate: number): string {
-  if (winRate < 0) {
-    return "-";
-  }
-  return winRate.toFixed(2);
-}
-
-function resolveUserDeckFilters(
-  archetypePokemon: MatchupChartData["archetypePokemon"],
-  userArchetype: string
-): MatchupDeckFilters {
-  const user = archetypePokemon.get(userArchetype);
-
-  return {
-    userPrimary: user?.primary ?? "",
-    userSecondary: user?.secondary ?? "",
-    opponentPrimary: "",
-    opponentSecondary: ""
-  };
-}
-
-function resolveOpponentDeckFilters(
-  archetypePokemon: MatchupChartData["archetypePokemon"],
-  opponentArchetype: string
-): MatchupDeckFilters {
-  const opponent = archetypePokemon.get(opponentArchetype);
-
-  return {
-    userPrimary: "",
-    userSecondary: "",
-    opponentPrimary: opponent?.primary ?? "",
-    opponentSecondary: opponent?.secondary ?? ""
-  };
-}
-
-function resolveCellDeckFilters(
-  archetypePokemon: MatchupChartData["archetypePokemon"],
-  userArchetype: string,
-  opponentArchetype: string
-): MatchupDeckFilters {
-  const user = archetypePokemon.get(userArchetype);
-  const opponent = archetypePokemon.get(opponentArchetype);
-
-  return {
-    userPrimary: user?.primary ?? "",
-    userSecondary: user?.secondary ?? "",
-    opponentPrimary: opponent?.primary ?? "",
-    opponentSecondary: opponent?.secondary ?? ""
-  };
-}
+const showCountsStore = createReactiveValueStore<boolean>({
+  key: "matchup-chart-show-counts",
+  fallback: true,
+  parse: (raw) => raw === "true",
+  serialize: String,
+  errorLabel: "matchup chart show counts"
+});
 
 export function MatchupChart({
-  data,
+  records,
   activeDeckFilters,
   onToggleCell
 }: MatchupChartProps) {
-  const {
-    userArchetypes,
-    opponentArchetypes,
-    matrix,
-    counts,
-    rowTotals,
-    archetypePokemon
-  } = data;
+  const showCounts = useSyncExternalStore(
+    showCountsStore.subscribe,
+    showCountsStore.getSnapshot,
+    showCountsStore.getServerSnapshot
+  );
 
-  const [showCounts, setShowCounts] = useState(() => {
-    if (typeof window === "undefined") {
-      return true;
-    }
+  const { columns, rows } = buildMatchupChart(records);
 
-    const storedValue = window.localStorage.getItem(SHOW_COUNTS_STORAGE_KEY);
-    if (storedValue === null) {
-      return true;
-    }
-
-    return storedValue === "true";
-  });
-
-  useEffect(() => {
-    window.localStorage.setItem(SHOW_COUNTS_STORAGE_KEY, String(showCounts));
-  }, [showCounts]);
-
-  const getArchetypeLabel = (archetype: string) => {
-    const pokemon = archetypePokemon.get(archetype);
-    return (
-      formatDeckDisplayLabel(pokemon?.primary, pokemon?.secondary) || archetype
-    );
-  };
-
-  if (userArchetypes.length === 0) {
+  if (rows.length === 0) {
     return (
       <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
         <p className="text-gray-500">
@@ -172,59 +94,21 @@ export function MatchupChart({
             <input
               type="checkbox"
               checked={showCounts}
-              onChange={(event) => setShowCounts(event.target.checked)}
+              onChange={(event) => showCountsStore.write(event.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
             Show counts (W-L-T)
           </label>
         </div>
         <div className="flex flex-wrap gap-3 text-xs">
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.veryLow} rounded border`}
-            ></div>
-            <span className="text-gray-700">&lt; 20%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.low} rounded border`}
-            ></div>
-            <span className="text-gray-700">20-35%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.belowAverage} rounded border`}
-            ></div>
-            <span className="text-gray-700">35-45%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.average} rounded border`}
-            ></div>
-            <span className="text-gray-700">45-55%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.aboveAverage} rounded border`}
-            ></div>
-            <span className="text-gray-700">55-65%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.high} rounded border`}
-            ></div>
-            <span className="text-gray-700">65-80%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              className={`w-4 h-4 ${WIN_RATE_COLORS.veryHigh} rounded border`}
-            ></div>
-            <span className="text-gray-700">&ge; 80%</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className="w-4 h-4 bg-gray-100 rounded border"></div>
-            <span className="text-gray-700">No Data</span>
-          </div>
+          {LEGEND_ITEMS.map(({ label, tier }) => (
+            <div key={tier} className="flex items-center gap-1">
+              <div
+                className={`w-4 h-4 ${WIN_RATE_COLORS[tier]} rounded border`}
+              />
+              <span className="text-gray-700">{label}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -236,76 +120,59 @@ export function MatchupChart({
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-900 uppercase tracking-wider border-b border-r border-gray-200 sticky left-0 z-30 bg-gray-50 whitespace-nowrap">
                 Your Deck ▼
               </th>
-              {opponentArchetypes.map((archetype) => {
-                const opponentDeck = resolveOpponentDeckFilters(
-                  archetypePokemon,
-                  archetype
+              {columns.map((column) => {
+                const isActive = isDeckFilterEqual(
+                  activeDeckFilters,
+                  column.deckFilter
                 );
-                const opponentLabel = getArchetypeLabel(archetype);
-                const isInteractive = hasAnyDeckFilter(opponentDeck);
-                const isActive =
-                  isInteractive &&
-                  isDeckFilterEqual(activeDeckFilters, opponentDeck);
 
                 return (
                   <th
-                    key={archetype}
+                    key={column.key}
                     className={`p-0 text-center text-xs tracking-wider border-b border-gray-200 min-w-25 ${
                       isActive
                         ? "bg-blue-50 text-blue-900 font-semibold shadow-[inset_0_3px_0_0_#2563eb]"
                         : "text-gray-500 font-medium"
                     }`}
                   >
-                    {isInteractive ? (
-                      <button
-                        type="button"
-                        onClick={() => onToggleCell?.(opponentDeck, isActive)}
-                        aria-pressed={isActive}
-                        aria-label={`${
-                          isActive
-                            ? "Clear opponent deck filter for"
-                            : "Filter records by opponent deck"
-                        } ${opponentLabel}`}
-                        className="flex w-full h-full items-center justify-center gap-1.5 px-4 py-3 tracking-wider cursor-pointer hover:bg-blue-50/60"
-                      >
-                        <span>{opponentLabel}</span>
-                        {isActive && (
-                          <span
-                            aria-hidden="true"
-                            className="text-blue-600 text-[11px] leading-none"
-                          >
-                            ×
-                          </span>
-                        )}
-                      </button>
-                    ) : (
-                      <div className="px-4 py-3">{opponentLabel}</div>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onToggleCell?.(column.deckFilter, isActive)
+                      }
+                      aria-pressed={isActive}
+                      aria-label={`${
+                        isActive
+                          ? "Clear opponent deck filter for"
+                          : "Filter records by opponent deck"
+                      } ${column.label}`}
+                      className="flex w-full h-full items-center justify-center gap-1.5 px-4 py-3 tracking-wider cursor-pointer hover:bg-blue-50/60"
+                    >
+                      <span>{column.label}</span>
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="text-blue-600 text-[11px] leading-none"
+                        >
+                          ×
+                        </span>
+                      )}
+                    </button>
                   </th>
                 );
               })}
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {userArchetypes.map((userArchetype, rowIndex) => {
-              const winRates = matrix.get(userArchetype);
-              if (!winRates) return null;
-
-              const userDeck = resolveUserDeckFilters(
-                archetypePokemon,
-                userArchetype
+            {rows.map((row, rowIndex) => {
+              const isUserActive = isDeckFilterEqual(
+                activeDeckFilters,
+                row.deckFilter
               );
-              const userLabel = getArchetypeLabel(userArchetype);
-              const isUserInteractive = hasAnyDeckFilter(userDeck);
-              const isUserActive =
-                isUserInteractive &&
-                isDeckFilterEqual(activeDeckFilters, userDeck);
-
-              const totals = rowTotals.get(userArchetype);
 
               return (
                 <tr
-                  key={userArchetype}
+                  key={row.key}
                   className={rowIndex % 2 === 0 ? "bg-white" : "bg-gray-50"}
                 >
                   <td
@@ -315,88 +182,66 @@ export function MatchupChart({
                         : "bg-inherit text-gray-900 font-medium"
                     }`}
                   >
-                    {isUserInteractive ? (
-                      <button
-                        type="button"
-                        onClick={() => onToggleCell?.(userDeck, isUserActive)}
-                        aria-pressed={isUserActive}
-                        aria-label={`${
-                          isUserActive
-                            ? "Clear your deck filter for"
-                            : "Filter records by your deck"
-                        } ${userLabel}`}
-                        className="flex w-full h-full items-center justify-between gap-3 px-4 py-3 text-left tracking-wider cursor-pointer hover:bg-blue-50/60"
-                      >
-                        <span className="flex flex-col gap-0.5">
-                          <span>{userLabel}</span>
-                          {showCounts && (
-                            <span
-                              className={`text-[11px] font-normal tabular-nums ${
-                                isUserActive ? "text-blue-700" : "text-gray-500"
-                              }`}
-                            >
-                              {totals?.wins ?? 0}-{totals?.losses ?? 0}-
-                              {totals?.ties ?? 0}
-                            </span>
-                          )}
-                        </span>
-                        {isUserActive && (
-                          <span
-                            aria-hidden="true"
-                            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium bg-blue-100 text-blue-700"
-                          >
-                            ×
-                          </span>
-                        )}
-                      </button>
-                    ) : (
-                      <div className="flex flex-col gap-0.5 px-4 py-3">
-                        <span>{userLabel}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onToggleCell?.(row.deckFilter, isUserActive)
+                      }
+                      aria-pressed={isUserActive}
+                      aria-label={`${
+                        isUserActive
+                          ? "Clear your deck filter for"
+                          : "Filter records by your deck"
+                      } ${row.label}`}
+                      className="flex w-full h-full items-center justify-between gap-3 px-4 py-3 text-left tracking-wider cursor-pointer hover:bg-blue-50/60"
+                    >
+                      <span className="flex flex-col gap-0.5">
+                        <span>{row.label}</span>
                         {showCounts && (
-                          <span className="text-[11px] font-normal tabular-nums text-gray-500">
-                            {totals?.wins ?? 0}-{totals?.losses ?? 0}-
-                            {totals?.ties ?? 0}
+                          <span
+                            className={`text-[11px] font-normal tabular-nums ${
+                              isUserActive ? "text-blue-700" : "text-gray-500"
+                            }`}
+                          >
+                            {row.totals.wins}-{row.totals.losses}-
+                            {row.totals.ties}
                           </span>
                         )}
-                      </div>
-                    )}
+                      </span>
+                      {isUserActive && (
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium bg-blue-100 text-blue-700"
+                        >
+                          ×
+                        </span>
+                      )}
+                    </button>
                   </td>
-                  {opponentArchetypes.map((opponentArchetype) => {
-                    const winRate = winRates.get(opponentArchetype) ?? -1;
-                    const colorClass = getWinRateColorClass(winRate);
-                    const cellCounts = counts
-                      .get(userArchetype)
-                      ?.get(opponentArchetype);
-                    const hasData =
-                      cellCounts &&
-                      cellCounts.wins + cellCounts.losses + cellCounts.ties > 0;
-                    const cellDeck = resolveCellDeckFilters(
-                      archetypePokemon,
-                      userArchetype,
-                      opponentArchetype
-                    );
-                    const opponentLabel = getArchetypeLabel(opponentArchetype);
-                    const isActive = Boolean(
-                      hasData && isDeckFilterEqual(activeDeckFilters, cellDeck)
-                    );
+                  {row.cells.map((cell) => {
+                    const isActive =
+                      cell.winRate !== null &&
+                      isDeckFilterEqual(activeDeckFilters, cell.deckFilter);
 
                     return (
                       <td
-                        key={opponentArchetype}
-                        className={`p-0 text-sm text-gray-900 text-center border-b border-gray-200 ${colorClass} relative ${
+                        key={cell.key}
+                        className={`p-0 text-sm text-gray-900 text-center border-b border-gray-200 ${WIN_RATE_COLORS[cell.tier]} relative ${
                           isActive ? "ring-2 ring-inset ring-blue-500" : ""
                         }`}
                       >
-                        {hasData && cellCounts ? (
+                        {cell.winRate !== null ? (
                           <button
                             type="button"
-                            onClick={() => onToggleCell?.(cellDeck, isActive)}
+                            onClick={() =>
+                              onToggleCell?.(cell.deckFilter, isActive)
+                            }
                             aria-pressed={isActive}
                             aria-label={`${
                               isActive
                                 ? "Clear deck filters for"
                                 : "Filter records for"
-                            } ${userLabel} vs ${opponentLabel}`}
+                            } ${row.label} vs ${cell.opponentLabel}`}
                             className="absolute inset-0 flex items-center justify-center px-4 py-3 cursor-pointer hover:bg-black/5"
                           >
                             <span
@@ -406,15 +251,13 @@ export function MatchupChart({
                                   : "opacity-0 pointer-events-none"
                               }`}
                             >
-                              {cellCounts.wins}-{cellCounts.losses}-
-                              {cellCounts.ties}
+                              {cell.counts.wins}-{cell.counts.losses}-
+                              {cell.counts.ties}
                             </span>
-                            {formatWinRate(winRate)}
+                            {cell.winRate.toFixed(2)}
                           </button>
                         ) : (
-                          <div className="px-4 py-3">
-                            {formatWinRate(winRate)}
-                          </div>
+                          <div className="px-4 py-3">-</div>
                         )}
                       </td>
                     );
