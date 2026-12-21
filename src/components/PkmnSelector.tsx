@@ -12,21 +12,14 @@ import {
   useState
 } from "react";
 
-import { POKEMON_SEARCH_ENTRIES } from "@/utils/pokemon";
+import {
+  POKEMON_VISIBLE_OPTIONS,
+  type PokemonOption,
+  type PokemonOptionGroup
+} from "@/utils/deckArchetype";
 
 import { CheckIcon, ChevronIcon, CrossIcon } from "./Icons";
 import { PokemonSprite } from "./PokemonSprite";
-
-export interface PkmnSelectorOption {
-  value: string;
-  label: string;
-  show?: boolean;
-}
-
-export interface PkmnSelectorGroup {
-  label: string;
-  options: PkmnSelectorOption[];
-}
 
 interface PkmnSelectorProps {
   id?: string;
@@ -38,8 +31,8 @@ interface PkmnSelectorProps {
   disabled?: boolean;
   required?: boolean;
   className?: string;
-  options?: PkmnSelectorOption[];
-  groups?: PkmnSelectorGroup[];
+  options?: PokemonOption[];
+  groups?: PokemonOptionGroup[];
   hideLabel?: boolean;
 }
 
@@ -63,10 +56,7 @@ export function PkmnSelector({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const virtualizerRef = useRef<VirtualizerHandle | null>(null);
 
-  const renderedGroups = useMemo<PkmnSelectorGroup[]>(() => {
-    const isVisibleOption = (option: PkmnSelectorOption) =>
-      option.show !== false;
-
+  const renderedGroups = useMemo<PokemonOptionGroup[]>(() => {
     if (groups?.length) {
       const seenValues = new Set<string>();
 
@@ -74,10 +64,6 @@ export function PkmnSelector({
         .map((group) => ({
           label: group.label,
           options: group.options.filter((option) => {
-            if (!isVisibleOption(option)) {
-              return false;
-            }
-
             if (seenValues.has(option.value)) {
               return false;
             }
@@ -89,19 +75,10 @@ export function PkmnSelector({
         .filter((group) => group.options.length > 0);
     }
 
-    const fallbackOptions =
-      options ??
-      POKEMON_SEARCH_ENTRIES.filter((entry) => entry.show).map((entry) => ({
-        value: entry.value,
-        label: entry.label
-      }));
-
-    const visibleFallbackOptions = fallbackOptions.filter(isVisibleOption);
-
     return [
       {
         label: "",
-        options: visibleFallbackOptions
+        options: options ?? POKEMON_VISIBLE_OPTIONS
       }
     ];
   }, [groups, options]);
@@ -240,7 +217,7 @@ export function PkmnSelector({
 
 type FilteredGroup = {
   label: string;
-  items: PkmnSelectorOption[];
+  items: PokemonOption[];
 };
 
 type VirtualRow =
@@ -252,7 +229,7 @@ type VirtualRow =
   | {
       type: "item";
       key: string;
-      item: PkmnSelectorOption;
+      item: PokemonOption;
       ariaPosInset: number;
       ariaSetSize: number;
     };

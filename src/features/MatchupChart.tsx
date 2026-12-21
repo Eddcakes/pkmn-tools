@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { formatDeckDisplayLabel } from "@/utils/deckArchetype";
 import {
   hasAnyDeckFilter,
   isDeckFilterEqual,
@@ -132,6 +133,13 @@ export function MatchupChart({
     window.localStorage.setItem(SHOW_COUNTS_STORAGE_KEY, String(showCounts));
   }, [showCounts]);
 
+  const getArchetypeLabel = (archetype: string) => {
+    const pokemon = archetypePokemon.get(archetype);
+    return (
+      formatDeckDisplayLabel(pokemon?.primary, pokemon?.secondary) || archetype
+    );
+  };
+
   if (userArchetypes.length === 0) {
     return (
       <div className="bg-white border border-gray-200 rounded-lg p-8 text-center">
@@ -233,6 +241,7 @@ export function MatchupChart({
                   archetypePokemon,
                   archetype
                 );
+                const opponentLabel = getArchetypeLabel(archetype);
                 const isInteractive = hasAnyDeckFilter(opponentDeck);
                 const isActive =
                   isInteractive &&
@@ -241,7 +250,7 @@ export function MatchupChart({
                 return (
                   <th
                     key={archetype}
-                    className={`p-0 text-center text-xs capitalize tracking-wider border-b border-gray-200 min-w-25 ${
+                    className={`p-0 text-center text-xs tracking-wider border-b border-gray-200 min-w-25 ${
                       isActive
                         ? "bg-blue-50 text-blue-900 font-semibold shadow-[inset_0_3px_0_0_#2563eb]"
                         : "text-gray-500 font-medium"
@@ -256,10 +265,10 @@ export function MatchupChart({
                           isActive
                             ? "Clear opponent deck filter for"
                             : "Filter records by opponent deck"
-                        } ${archetype}`}
-                        className="flex w-full h-full items-center justify-center gap-1.5 px-4 py-3 capitalize tracking-wider cursor-pointer hover:bg-blue-50/60"
+                        } ${opponentLabel}`}
+                        className="flex w-full h-full items-center justify-center gap-1.5 px-4 py-3 tracking-wider cursor-pointer hover:bg-blue-50/60"
                       >
-                        <span>{archetype}</span>
+                        <span>{opponentLabel}</span>
                         {isActive && (
                           <span
                             aria-hidden="true"
@@ -270,7 +279,7 @@ export function MatchupChart({
                         )}
                       </button>
                     ) : (
-                      <div className="px-4 py-3">{archetype}</div>
+                      <div className="px-4 py-3">{opponentLabel}</div>
                     )}
                   </th>
                 );
@@ -286,6 +295,7 @@ export function MatchupChart({
                 archetypePokemon,
                 userArchetype
               );
+              const userLabel = getArchetypeLabel(userArchetype);
               const isUserInteractive = hasAnyDeckFilter(userDeck);
               const isUserActive =
                 isUserInteractive &&
@@ -299,7 +309,7 @@ export function MatchupChart({
                   className={rowIndex % 2 === 0 ? "bg-white" : "bg-gray-50"}
                 >
                   <td
-                    className={`p-0 text-xs border-b border-r border-gray-200 sticky left-0 z-20 capitalize tracking-wider ${
+                    className={`p-0 text-xs border-b border-r border-gray-200 sticky left-0 z-20 tracking-wider ${
                       isUserActive
                         ? "bg-blue-50 text-blue-950 font-semibold shadow-[inset_4px_0_0_0_#2563eb]"
                         : "bg-inherit text-gray-900 font-medium"
@@ -314,11 +324,11 @@ export function MatchupChart({
                           isUserActive
                             ? "Clear your deck filter for"
                             : "Filter records by your deck"
-                        } ${userArchetype}`}
-                        className="flex w-full h-full items-center justify-between gap-3 px-4 py-3 text-left capitalize tracking-wider cursor-pointer hover:bg-blue-50/60"
+                        } ${userLabel}`}
+                        className="flex w-full h-full items-center justify-between gap-3 px-4 py-3 text-left tracking-wider cursor-pointer hover:bg-blue-50/60"
                       >
                         <span className="flex flex-col gap-0.5">
-                          <span>{userArchetype}</span>
+                          <span>{userLabel}</span>
                           {showCounts && (
                             <span
                               className={`text-[11px] font-normal tabular-nums ${
@@ -341,7 +351,7 @@ export function MatchupChart({
                       </button>
                     ) : (
                       <div className="flex flex-col gap-0.5 px-4 py-3">
-                        <span>{userArchetype}</span>
+                        <span>{userLabel}</span>
                         {showCounts && (
                           <span className="text-[11px] font-normal tabular-nums text-gray-500">
                             {totals?.wins ?? 0}-{totals?.losses ?? 0}-
@@ -365,6 +375,7 @@ export function MatchupChart({
                       userArchetype,
                       opponentArchetype
                     );
+                    const opponentLabel = getArchetypeLabel(opponentArchetype);
                     const isActive = Boolean(
                       hasData && isDeckFilterEqual(activeDeckFilters, cellDeck)
                     );
@@ -385,7 +396,7 @@ export function MatchupChart({
                               isActive
                                 ? "Clear deck filters for"
                                 : "Filter records for"
-                            } ${userArchetype} vs ${opponentArchetype}`}
+                            } ${userLabel} vs ${opponentLabel}`}
                             className="absolute inset-0 flex items-center justify-center px-4 py-3 cursor-pointer hover:bg-black/5"
                           >
                             <span

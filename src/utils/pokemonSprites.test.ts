@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { POKEMON_VISIBLE_OPTIONS } from "@/utils/pokemon";
+import { POKEMON_VISIBLE_OPTIONS } from "@/utils/deckArchetype";
 import {
   POKEMON_SPRITE_RECTS,
   POKEMON_SPRITE_SHEET_HEIGHT,

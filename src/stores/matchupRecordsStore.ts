@@ -1,4 +1,4 @@
-import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
+import { normalizePokemonSlug } from "@/utils/deckArchetype";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 
 import {
@@ -52,17 +52,90 @@ function normalizeOptionalString(value?: string): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+export interface MatchupRecordDraft {
+  userPrimaryPokemon: string;
+  userSecondaryPokemon: string;
+  opponentPrimaryPokemon: string;
+  opponentSecondaryPokemon: string;
+  result: MatchupResult | "";
+  format: string;
+  latestSet: string;
+  notes: string;
+}
+
+export function validateMatchupRecordDraft(
+  draft: MatchupRecordDraft
+): { ok: true; data: CreateMatchupRecordInput } | { ok: false; error: string } {
+  const userPrimary = normalizePokemonSlug(draft.userPrimaryPokemon);
+  if (!userPrimary) {
+    return {
+      ok: false,
+      error: "Please select a primary Pokemon for your deck"
+    };
+  }
+
+  const userSecondary = normalizePokemonSlug(draft.userSecondaryPokemon);
+  if (draft.userSecondaryPokemon.trim() && !userSecondary) {
+    return {
+      ok: false,
+      error: "Please select a valid secondary Pokemon for your deck"
+    };
+  }
+
+  const opponentPrimary = normalizePokemonSlug(draft.opponentPrimaryPokemon);
+  if (!opponentPrimary) {
+    return {
+      ok: false,
+      error: "Please select a primary Pokemon for the opponent deck"
+    };
+  }
+
+  const opponentSecondary = normalizePokemonSlug(
+    draft.opponentSecondaryPokemon
+  );
+  if (draft.opponentSecondaryPokemon.trim() && !opponentSecondary) {
+    return {
+      ok: false,
+      error: "Please select a valid secondary Pokemon for the opponent deck"
+    };
+  }
+
+  if (!draft.result) {
+    return { ok: false, error: "Please select match result" };
+  }
+
+  const format = normalizeOptionalString(draft.format);
+  const latestSet = normalizeOptionalString(draft.latestSet);
+  if (format && !latestSet) {
+    return {
+      ok: false,
+      error: "Please select latest set when format is selected"
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      userPrimaryPokemon: userPrimary,
+      userSecondaryPokemon: userSecondary,
+      opponentPrimaryPokemon: opponentPrimary,
+      opponentSecondaryPokemon: opponentSecondary,
+      result: draft.result,
+      format,
+      latestSet,
+      notes: normalizeOptionalString(draft.notes)
+    }
+  };
+}
+
 export function normalizeMatchupRecord(record: MatchupRecord): MatchupRecord {
   return {
     id: record.id,
-    userPrimaryPokemon:
-      normalizeStoredPokemonSlug(record.userPrimaryPokemon) ?? "",
-    userSecondaryPokemon: normalizeStoredPokemonSlug(
-      record.userSecondaryPokemon
-    ),
+    userPrimaryPokemon: normalizePokemonSlug(record.userPrimaryPokemon) ?? "",
+    userSecondaryPokemon: normalizePokemonSlug(record.userSecondaryPokemon),
     opponentPrimaryPokemon:
-      normalizeStoredPokemonSlug(record.opponentPrimaryPokemon) ?? "",
-    opponentSecondaryPokemon: normalizeStoredPokemonSlug(
+      normalizePokemonSlug(record.opponentPrimaryPokemon) ?? "",
+    opponentSecondaryPokemon: normalizePokemonSlug(
       record.opponentSecondaryPokemon
     ),
     format: normalizeOptionalString(record.format),
@@ -94,9 +167,9 @@ function parseStoredRecords(raw: string): MatchupRecord[] {
       return (
         typeof candidate.id === "string" &&
         typeof candidate.userPrimaryPokemon === "string" &&
-        candidate.userPrimaryPokemon.trim().length > 0 &&
+        Boolean(normalizePokemonSlug(candidate.userPrimaryPokemon)) &&
         typeof candidate.opponentPrimaryPokemon === "string" &&
-        candidate.opponentPrimaryPokemon.trim().length > 0 &&
+        Boolean(normalizePokemonSlug(candidate.opponentPrimaryPokemon)) &&
         isValidResult(candidate.result) &&
         typeof candidate.createdAt === "string"
       );

@@ -13,8 +13,8 @@ import { useMatchupCatalog } from "@/hooks/useMatchupCatalog";
 import { useMatchupRecordFilters } from "@/hooks/useMatchupRecordFilters";
 import { useMatchupRecords } from "@/hooks/useMatchupRecords";
 import { useMatchupSettings } from "@/hooks/useMatchupSettings";
+import { buildPokemonGroups } from "@/utils/deckArchetype";
 import {
-  buildPokemonGroups,
   filterMatchupRecords,
   type MatchupDeckFilters,
   type MatchupPokemonGroups

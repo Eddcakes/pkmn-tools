@@ -3,13 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createMatchupRecordsStore,
   MATCHUP_RECORDS_STORAGE_KEY,
-  type MatchupRecordRemoteAdapter
+  type MatchupRecordRemoteAdapter,
+  validateMatchupRecordDraft
 } from "@/stores/matchupRecordsStore";
 import { createMemoryStorage } from "@/stores/reactiveStorage";
 import type { MatchupRecord } from "@/utils/matchupRecords";
 
 describe("matchupRecordsStore", () => {
-  it("normalizes stored records on read without mutating storage and strips extra keys", () => {
+  it("normalizes stored records on read without mutating storage, strips extra keys, and drops unrecognized primary slugs", () => {
     const rawStored = JSON.stringify([
       {
         id: "rec-read-1",
@@ -18,6 +19,13 @@ describe("matchupRecordsStore", () => {
         userSecondaryPokemon: " Pidgeot ",
         opponentPrimaryPokemon: " Dragapult ",
         result: "win",
+        createdAt: "2026-08-01T10:00:00.000Z"
+      },
+      {
+        id: "rec-invalid-primary",
+        userPrimaryPokemon: "not-a-pokemon",
+        opponentPrimaryPokemon: "dragapult",
+        result: "loss",
         createdAt: "2026-08-01T10:00:00.000Z"
       }
     ]);
@@ -256,5 +264,23 @@ describe("matchupRecordsStore", () => {
     });
     expect(remote.upsert).toHaveBeenCalledWith(updated);
     expect(store.getSnapshot()[0]?.notes).toBe("fresh convex notes");
+  });
+
+  it("rejects Matchup Record drafts with format set but no latestSet", () => {
+    expect(
+      validateMatchupRecordDraft({
+        userPrimaryPokemon: "dragapult",
+        userSecondaryPokemon: "",
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: "",
+        result: "win",
+        format: "H-on",
+        latestSet: "",
+        notes: ""
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please select latest set when format is selected"
+    });
   });
 });

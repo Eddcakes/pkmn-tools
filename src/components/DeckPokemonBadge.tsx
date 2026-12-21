@@ -1,8 +1,8 @@
 import { PokemonSprite } from "@/components/PokemonSprite";
 import {
   formatDeckDisplayLabel,
-  normalizeStoredPokemonSlug
-} from "@/utils/matchupDeck";
+  normalizePokemonSlug
+} from "@/utils/deckArchetype";
 
 interface DeckPokemonBadgeProps {
   primaryPokemon: string;
@@ -16,8 +16,8 @@ export function DeckPokemonBadge({
   primaryPokemon,
   secondaryPokemon
 }: DeckPokemonBadgeProps) {
-  const primary = normalizeStoredPokemonSlug(primaryPokemon);
-  const secondary = normalizeStoredPokemonSlug(secondaryPokemon);
+  const primary = normalizePokemonSlug(primaryPokemon);
+  const secondary = normalizePokemonSlug(secondaryPokemon);
   const displayLabel = formatDeckDisplayLabel(primary, secondary);
 
   return (

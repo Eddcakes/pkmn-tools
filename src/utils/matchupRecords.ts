@@ -1,4 +1,4 @@
-import { formatDeckArchetype } from "./matchupDeck";
+import { formatDeckArchetype, normalizePokemonSlug } from "./deckArchetype";
 
 export type MatchupResult = "win" | "loss" | "tie";
 
@@ -58,33 +58,31 @@ export function getMatchupChartData(
   >();
 
   for (const record of records) {
-    const userArch = formatDeckArchetype(
-      record.userPrimaryPokemon,
-      record.userSecondaryPokemon
-    );
-    const oppArch = formatDeckArchetype(
-      record.opponentPrimaryPokemon,
-      record.opponentSecondaryPokemon
-    );
-
-    if (!userArch || !oppArch) {
+    const userPrimary = normalizePokemonSlug(record.userPrimaryPokemon);
+    const oppPrimary = normalizePokemonSlug(record.opponentPrimaryPokemon);
+    if (!userPrimary || !oppPrimary) {
       continue;
     }
+
+    const userSecondary = normalizePokemonSlug(record.userSecondaryPokemon);
+    const oppSecondary = normalizePokemonSlug(record.opponentSecondaryPokemon);
+    const userArch = formatDeckArchetype(userPrimary, userSecondary);
+    const oppArch = formatDeckArchetype(oppPrimary, oppSecondary);
 
     userArchetypesSet.add(userArch);
     opponentArchetypesSet.add(oppArch);
 
     if (!archetypePokemon.has(userArch)) {
       archetypePokemon.set(userArch, {
-        primary: record.userPrimaryPokemon?.toLowerCase() ?? "",
-        secondary: record.userSecondaryPokemon?.toLowerCase() ?? ""
+        primary: userPrimary,
+        secondary: userSecondary ?? ""
       });
     }
 
     if (!archetypePokemon.has(oppArch)) {
       archetypePokemon.set(oppArch, {
-        primary: record.opponentPrimaryPokemon?.toLowerCase() ?? "",
-        secondary: record.opponentSecondaryPokemon?.toLowerCase() ?? ""
+        primary: oppPrimary,
+        secondary: oppSecondary ?? ""
       });
     }
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { useSavedDecks } from "@/hooks/useSavedDecks";
-import { validateSavedDeckDraft } from "@/utils/matchupDeck";
+import { validateSavedDeckDraft } from "@/stores/savedDecksStore";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
