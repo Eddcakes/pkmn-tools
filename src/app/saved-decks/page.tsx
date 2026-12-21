@@ -13,6 +13,8 @@ import { Card } from "../../components/Card";
 import { EditDeckModal } from "../../features/EditDeckModal";
 import { ImportDeckModal } from "../../features/ImportDeckModal";
 
+const SKELETON_DECKS = [0, 1];
+
 export default function SavedDecksPage() {
   const {
     decks: savedDecks,
@@ -70,14 +72,6 @@ export default function SavedDecksPage() {
     setEditingDeck(null);
   };
 
-  if (isLoading) {
-    return (
-      <div className="p-8 max-w-7xl mx-auto">
-        <div className="text-center">Loading saved decks...</div>
-      </div>
-    );
-  }
-
   return (
     <div className="p-8 max-w-7xl mx-auto">
       <div className="flex justify-between items-center mb-8">
@@ -98,7 +92,27 @@ export default function SavedDecksPage() {
         </Alert>
       )}
 
-      {savedDecks.length === 0 ? (
+      {isLoading ? (
+        <div aria-busy="true" className="grid gap-6 loading-skeleton-delayed">
+          <output className="sr-only">Loading saved decks...</output>
+          {SKELETON_DECKS.map((row) => (
+            <Card key={row}>
+              <div className="flex justify-between items-start animate-pulse">
+                <div className="space-y-3">
+                  <div className="h-6 w-44 rounded bg-gray-200" />
+                  <div className="h-7 w-32 rounded-full bg-gray-200" />
+                  <div className="h-4 w-36 rounded bg-gray-100" />
+                </div>
+                <div className="flex gap-2">
+                  <div className="h-8 w-14 rounded bg-gray-100" />
+                  <div className="h-8 w-32 rounded bg-gray-100" />
+                  <div className="h-8 w-16 rounded bg-gray-100" />
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : savedDecks.length === 0 ? (
         <div className="text-center py-12">
           <div className="text-gray-500 mb-4">
             {/* move to icons */}

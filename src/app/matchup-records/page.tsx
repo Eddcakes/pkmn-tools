@@ -34,11 +34,7 @@ function MatchupRecordsPageContent() {
     deleteRecord,
     isLoading: isRecordsLoading
   } = useMatchupRecords();
-  const {
-    settings,
-    saveSettings,
-    isLoading: isSettingsLoading
-  } = useMatchupSettings();
+  const { settings, saveSettings } = useMatchupSettings();
   const { formats, latestSets } = useMatchupCatalog();
   const {
     filters,
@@ -156,14 +152,6 @@ function MatchupRecordsPageContent() {
     setShowFilters(true);
   };
 
-  if (isRecordsLoading || isSettingsLoading) {
-    return (
-      <div className="p-8 max-w-6xl mx-auto">
-        <div className="text-center">Loading matchup records...</div>
-      </div>
-    );
-  }
-
   return (
     <div className="p-8 max-w-6xl mx-auto">
       <div className="mb-8 flex items-center justify-between gap-4">
@@ -209,6 +197,7 @@ function MatchupRecordsPageContent() {
         {/* Records & Filters Section */}
         <div className="lg:col-span-2">
           <MatchupRecordsList
+            isLoading={isRecordsLoading}
             totalCount={records.length}
             filteredRecords={filteredRecords}
             filters={filters}
