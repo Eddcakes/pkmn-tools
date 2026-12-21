@@ -49,7 +49,7 @@ export const upsert = mutation({
       .first();
 
     if (existing) {
-      await ctx.db.patch(existing._id, {
+      await ctx.db.patch("matchupRecords", existing._id, {
         userPrimaryPokemon: args.userPrimaryPokemon,
         userSecondaryPokemon: args.userSecondaryPokemon,
         opponentPrimaryPokemon: args.opponentPrimaryPokemon,
@@ -106,7 +106,7 @@ export const update = mutation({
     if (!existing) throw new Error("Not found");
 
     const { clientId, ...updates } = args;
-    await ctx.db.patch(existing._id, {
+    await ctx.db.patch("matchupRecords", existing._id, {
       ...updates,
       ...(args.format !== undefined
         ? { format: normalizedFormatAndSet.format }
@@ -133,6 +133,6 @@ export const remove = mutation({
 
     if (!existing) return;
 
-    await ctx.db.delete(existing._id);
+    await ctx.db.delete("matchupRecords", existing._id);
   }
 });

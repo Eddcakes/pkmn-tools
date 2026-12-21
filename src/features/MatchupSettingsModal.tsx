@@ -1,5 +1,4 @@
-import type { FormEvent } from "react";
-import { useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { Alert } from "@/components/Alert";
 import type { MatchupSettings } from "@/stores/matchupSettingsStore";
@@ -25,13 +24,14 @@ export function MatchupSettingsModal({
   onSaveSettings,
   onUpdated
 }: MatchupSettingsModalProps) {
+  const formId = useId();
   const { formats, latestSets } = useMatchupCatalog();
   const [settings, setSettings] = useState<MatchupSettings>(initialSettings);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setIsSubmitting(true);
@@ -67,7 +67,7 @@ export function MatchupSettingsModal({
       title="Matchup Record Settings"
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form id={formId} onSubmit={handleSubmit} className="space-y-6">
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-md">
             <p className="text-red-800 text-sm">{error}</p>
@@ -139,7 +139,7 @@ export function MatchupSettingsModal({
         >
           Cancel
         </Button>
-        <Button type="submit" onClick={handleSubmit} disabled={isSubmitting}>
+        <Button type="submit" form={formId} disabled={isSubmitting}>
           {isSubmitting ? "Saving..." : "Save Settings"}
         </Button>
       </ModalFooter>

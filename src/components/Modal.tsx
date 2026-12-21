@@ -51,7 +51,7 @@ export function Modal({
       open
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none border-0 bg-transparent flex items-center justify-center p-4 z-50"
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none border-0 bg-transparent flex items-center justify-center p-4 z-50 overscroll-none"
     >
       {closeOnOverlayClick ? (
         <button
@@ -59,19 +59,16 @@ export function Modal({
           aria-label="Close modal"
           tabIndex={-1}
           onClick={onClose}
-          className="fixed inset-0 bg-black bg-opacity-50 cursor-default"
+          className="fixed inset-0 bg-black/50 cursor-default"
         />
       ) : (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 bg-black bg-opacity-50"
-        />
+        <div aria-hidden="true" className="fixed inset-0 bg-black/50" />
       )}
       <div
         className={`relative z-10 bg-white rounded-lg w-full ${maxWidthClasses[maxWidth]} max-h-[90vh] flex flex-col shadow-xl`}
       >
         {/* Fixed Header */}
-        <div className="flex justify-between items-center p-6 border-b border-gray-200 flex-shrink-0">
+        <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
           <h2 id={titleId} className="text-xl font-semibold text-gray-900">
             {title}
           </h2>
@@ -102,7 +99,9 @@ export function Modal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6">
+          {children}
+        </div>
       </div>
     </dialog>
   );

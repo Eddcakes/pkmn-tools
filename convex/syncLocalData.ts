@@ -89,7 +89,7 @@ export const syncOnLogin = mutation({
         .first();
 
       if (existing) {
-        await ctx.db.patch(existing._id, {
+        await ctx.db.patch("savedDecks", existing._id, {
           label: deckArg.label,
           deckList: deckArg.deckList,
           primaryPokemon: deckArg.primaryPokemon,
@@ -128,7 +128,7 @@ export const syncOnLogin = mutation({
         .first();
 
       if (existing) {
-        await ctx.db.patch(existing._id, {
+        await ctx.db.patch("matchupRecords", existing._id, {
           userPrimaryPokemon: recordArg.userPrimaryPokemon,
           userSecondaryPokemon: recordArg.userSecondaryPokemon,
           opponentPrimaryPokemon: recordArg.opponentPrimaryPokemon,
@@ -244,7 +244,7 @@ export const syncOnLogin = mutation({
             }
           : {})
       };
-      await ctx.db.replace(serverSettings._id, cleanedSettings);
+      await ctx.db.replace("matchupSettings", serverSettings._id, cleanedSettings);
     }
 
     const finalDecks = await ctx.db

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 
 interface Position {
   x: number;
@@ -12,17 +19,19 @@ interface TooltipOptions {
   tooltipHeight?: number;
 }
 
-interface UseTooltipReturn {
+interface UseTooltipReturn<T extends HTMLElement = HTMLElement> {
   isVisible: boolean;
   position: Position;
-  triggerRef: React.RefObject<HTMLElement | null>;
-  handleMouseEnter: (e: React.MouseEvent) => void;
+  triggerRef: RefObject<T | null>;
+  handleMouseEnter: (e: MouseEvent) => void;
   handleMouseLeave: () => void;
   showTooltip: () => void;
   hideTooltip: () => void;
 }
 
-export function useTooltip(options: TooltipOptions = {}): UseTooltipReturn {
+export function useTooltip<T extends HTMLElement = HTMLElement>(
+  options: TooltipOptions = {}
+): UseTooltipReturn<T> {
   const {
     delay = 300,
     offset = 10,
@@ -32,7 +41,7 @@ export function useTooltip(options: TooltipOptions = {}): UseTooltipReturn {
 
   const [isVisible, setIsVisible] = useState(false);
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
-  const triggerRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<T | null>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const calculatePosition = useCallback(
@@ -75,7 +84,7 @@ export function useTooltip(options: TooltipOptions = {}): UseTooltipReturn {
   }, []);
 
   const handleMouseEnter = useCallback(
-    (_e: React.MouseEvent) => {
+    (_e: MouseEvent) => {
       // Clear any existing timeout
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
