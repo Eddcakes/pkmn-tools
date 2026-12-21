@@ -1,15 +1,11 @@
 "use client";
 
-import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth } from "convex/react";
-
-import { userPersistence } from "@/stores/userPersistence";
+import { useUserAuth } from "@/hooks/useUserPersistence";
 
 import { Button } from "../components/Button";
 
 export function AuthButton() {
-  const { signIn, signOut } = useAuthActions();
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isAuthenticated, isLoading, signIn, signOut } = useUserAuth();
 
   if (isLoading) {
     return (
@@ -23,12 +19,8 @@ export function AuthButton() {
     return (
       <Button
         variant="secondary"
-        onClick={async () => {
-          try {
-            await signOut();
-          } finally {
-            userPersistence.clearCloudCache();
-          }
+        onClick={() => {
+          void signOut();
         }}
       >
         Sign out
@@ -37,7 +29,12 @@ export function AuthButton() {
   }
 
   return (
-    <Button variant="primary" onClick={() => signIn("google")}>
+    <Button
+      variant="primary"
+      onClick={() => {
+        void signIn("google");
+      }}
+    >
       Sign in with Google
     </Button>
   );
