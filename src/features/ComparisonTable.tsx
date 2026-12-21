@@ -131,9 +131,10 @@ export function ComparisonTable({
                     </PreviewCard>
                   </td>
                   {decks.map((deck) => {
-                    const count = item.counts[deck.id] ?? 0;
+                    const cell = item.cells[deck.id];
+                    const count = cell?.count ?? 0;
                     const colorClass = highlightDifferences
-                      ? COUNT_COLORS[item.countTiers[deck.id] ?? "none"]
+                      ? COUNT_COLORS[cell?.tier ?? "none"]
                       : "";
 
                     return (

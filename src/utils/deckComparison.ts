@@ -13,7 +13,7 @@ export interface ParsedCard {
   setCode: string;
   cardNumber: string;
   count: number;
-  category: CardCategory | "";
+  category: CardCategory | null;
 }
 
 export interface ComparisonDeckInput {
@@ -21,16 +21,17 @@ export interface ComparisonDeckInput {
   deckList: string;
 }
 
+export interface ComparisonCell {
+  count: number;
+  tier: CountDeviationTier;
+}
+
 export interface ComparisonCard {
   cardId: string;
-  name: string;
-  setCode: string;
-  cardNumber: string;
   displayName: string;
-  category: CardCategory | "";
+  category: CardCategory | null;
   previewImageUrl: string | null;
-  counts: Record<string, number>;
-  countTiers: Record<string, CountDeviationTier>;
+  cells: Record<string, ComparisonCell>;
   isIdentical: boolean;
 }
 
@@ -43,45 +44,46 @@ const VALID_CATEGORIES: readonly CardCategory[] = [
 const CARD_LINE_PATTERN =
   /^(\d+)\s+(.+?)\s+([A-Z0-9][A-Z0-9-]*)\s+(\d+[a-zA-Z]*)$/;
 
-function parseSectionHeader(line: string): CardCategory | "ignore" | null {
+function parseHeaderLine(
+  line: string
+): { kind: "section"; category: CardCategory } | { kind: "ignore" } | null {
   if (/^\d+\s/.test(line) || !line.includes(":")) {
     return null;
   }
 
   const header = line.split(":")[0].trim().toLowerCase();
   if (header.includes("pokémon") || header.includes("pokemon")) {
-    return "Pokémon";
+    return { kind: "section", category: "Pokémon" };
   }
   if (header.includes("trainer")) {
-    return "Trainer";
+    return { kind: "section", category: "Trainer" };
   }
   if (header.includes("energy")) {
-    return "Energy";
+    return { kind: "section", category: "Energy" };
   }
   if (header.startsWith("total")) {
-    return "ignore";
+    return { kind: "ignore" };
   }
 
   return null;
 }
 
-export function getPreviewImageUrl(
+function buildPreviewImageUrl(
   setCode: string,
   cardNumber: string
 ): string | null {
-  const cleanSet = setCode.trim().toUpperCase();
   const cleanNumber = cardNumber.trim().replace(/[a-zA-Z]+$/, "");
-  if (!cleanSet || !cleanNumber) {
+  if (!setCode || !/^\d+$/.test(cleanNumber)) {
     return null;
   }
 
   const paddedNumber = cleanNumber.padStart(3, "0");
-  return `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${cleanSet}/${cleanSet}_${paddedNumber}_R_EN_LG.png`;
+  return `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${setCode}/${setCode}_${paddedNumber}_R_EN_LG.png`;
 }
 
 export function parseDeckList(deckListText: string): ParsedCard[] {
   const cards: ParsedCard[] = [];
-  let currentSection: CardCategory | "" = "";
+  let currentSection: CardCategory | null = null;
   let pendingLine = "";
 
   for (const rawLine of deckListText.split("\n")) {
@@ -91,25 +93,25 @@ export function parseDeckList(deckListText: string): ParsedCard[] {
       continue;
     }
 
-    const fullLine = pendingLine
-      ? `${pendingLine} ${trimmedLine}`
-      : trimmedLine;
-    const section = parseSectionHeader(fullLine);
-    if (section !== null) {
-      if (section !== "ignore") {
-        currentSection = section;
+    const header = parseHeaderLine(trimmedLine);
+    if (header !== null) {
+      if (header.kind === "section") {
+        currentSection = header.category;
       }
       pendingLine = "";
       continue;
     }
 
+    const fullLine = pendingLine
+      ? `${pendingLine} ${trimmedLine}`
+      : trimmedLine;
     const match = fullLine.match(CARD_LINE_PATTERN);
     if (match) {
       const [, countStr, name, setCode, cardNumber] = match;
       cards.push({
         name: name.trim(),
-        setCode: setCode.toUpperCase(),
-        cardNumber,
+        setCode,
+        cardNumber: cardNumber.toLowerCase(),
         count: Number.parseInt(countStr, 10),
         category: currentSection
       });
@@ -139,9 +141,12 @@ function getDeviationTier(
   return "average";
 }
 
-function getCategoryOrder(category: CardCategory | ""): number {
-  const index = VALID_CATEGORIES.indexOf(category as CardCategory);
-  return index === -1 ? VALID_CATEGORIES.length : index;
+function getCategoryOrder(category: CardCategory | null): number {
+  if (category === null) {
+    return VALID_CATEGORIES.length;
+  }
+
+  return VALID_CATEGORIES.indexOf(category);
 }
 
 export function buildDeckComparison(
@@ -150,7 +155,13 @@ export function buildDeckComparison(
   const deckIds = decks.map((deck) => deck.id);
   const cardMap = new Map<
     string,
-    Omit<ComparisonCard, "countTiers" | "isIdentical">
+    {
+      cardId: string;
+      displayName: string;
+      category: CardCategory | null;
+      previewImageUrl: string | null;
+      counts: Record<string, number>;
+    }
   >();
 
   for (const deck of decks) {
@@ -161,16 +172,13 @@ export function buildDeckComparison(
       if (!entry) {
         entry = {
           cardId,
-          name: card.name,
-          setCode: card.setCode,
-          cardNumber: card.cardNumber,
           displayName: `${card.name} (${card.setCode} ${card.cardNumber})`,
           category: card.category,
-          previewImageUrl: getPreviewImageUrl(card.setCode, card.cardNumber),
+          previewImageUrl: buildPreviewImageUrl(card.setCode, card.cardNumber),
           counts: {}
         };
         cardMap.set(cardId, entry);
-      } else if (!entry.category && card.category) {
+      } else if (entry.category === null && card.category !== null) {
         entry.category = card.category;
       }
 
@@ -187,18 +195,21 @@ export function buildDeckComparison(
       const max = allCounts.length > 0 ? Math.max(...allCounts) : 0;
       const range = max - min;
 
-      const countTiers: Record<string, CountDeviationTier> = {};
+      const cells: Record<string, ComparisonCell> = {};
       for (const id of deckIds) {
-        countTiers[id] = getDeviationTier(
-          entry.counts[id] ?? 0,
-          average,
-          range
-        );
+        const count = entry.counts[id] ?? 0;
+        cells[id] = {
+          count,
+          tier: getDeviationTier(count, average, range)
+        };
       }
 
       return {
-        ...entry,
-        countTiers,
+        cardId: entry.cardId,
+        displayName: entry.displayName,
+        category: entry.category,
+        previewImageUrl: entry.previewImageUrl,
+        cells,
         isIdentical:
           allCounts.length > 0 &&
           allCounts.every((value) => value === allCounts[0])
