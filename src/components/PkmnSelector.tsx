@@ -15,6 +15,7 @@ import {
 import { POKEMON_SEARCH_ENTRIES } from "@/utils/pokemon";
 
 import { CheckIcon, ChevronIcon, CrossIcon } from "./Icons";
+import { PokemonSprite } from "./PokemonSprite";
 
 export interface PkmnSelectorOption {
   value: string;
@@ -178,15 +179,9 @@ export function PkmnSelector({
         )}
 
         <Combobox.InputGroup className="flex items-center w-full px-3 border border-gray-300 rounded-md bg-white focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent">
-          <img
-            key={selectedItem?.value ?? "substitute"}
-            src={
-              selectedItem
-                ? `https://r2.limitlesstcg.net/pokemon/gen9/${selectedItem.value}.png`
-                : "https://limitless3.nyc3.cdn.digitaloceanspaces.com/pokemon/substitute.png"
-            }
-            alt={selectedItem?.label ?? "Substitute"}
-            className="w-6 h-6 object-contain"
+          <PokemonSprite
+            pokemon={selectedItem?.value}
+            className="w-6 h-6 shrink-0"
           />
 
           <Combobox.Separator className="w-px h-5 bg-gray-300 mx-2" />
@@ -411,10 +406,9 @@ function VirtualizedList({
                 <CheckIcon />
               </Combobox.ItemIndicator>
 
-              <img
-                src={`https://r2.limitlesstcg.net/pokemon/gen9/${row.item.value}.png`}
-                alt={row.item.label}
-                className="col-start-2 h-6 w-6 object-contain"
+              <PokemonSprite
+                pokemon={row.item.value}
+                className="col-start-2 h-6 w-6 shrink-0"
               />
 
               <span className="col-start-3">{row.item.label}</span>
