@@ -152,7 +152,6 @@ function MatchupRecordsPageContent() {
 
     setDeckFilters(deck, { history: "push" });
     setShowFilters(true);
-    recordsListRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
