@@ -174,9 +174,9 @@ describe("Convex persistence and login sync", () => {
       await user.mutation(api.matchupSettings.upsert, {
         defaultFormat: "H-on",
         defaultSet: "pbl",
-        recentUserPrimary: ["dragapult", "Dragapult", "charizard"],
-        recentUserSecondary: ["dusknoir"],
-        recentOpponentPrimary: ["gardevoir"],
+        recentUserPrimary: [" Dragapult ", "dragapult", "Charizard"],
+        recentUserSecondary: ["Dusknoir"],
+        recentOpponentPrimary: ["Gardevoir"],
         recentOpponentSecondary: []
       });
 

@@ -1,19 +1,16 @@
 import { type SubmitEvent, useId, useState } from "react";
 
-import type { UpdateMatchupRecordInput } from "@/stores/matchupRecordsStore";
 import {
-  normalizePokemonValue,
+  type UpdateMatchupRecordInput,
   validateMatchupRecordDraft
-} from "@/utils/matchupDeck";
+} from "@/stores/matchupRecordsStore";
+import type { PokemonOptionGroup } from "@/utils/deckArchetype";
 
 import { Button } from "../components/Button";
 import { ButtonGroup } from "../components/ButtonGroup";
 import { Modal } from "../components/Modal";
 import { ModalFooter } from "../components/ModalFooter";
-import {
-  PkmnSelector,
-  type PkmnSelectorGroup
-} from "../components/PkmnSelector";
+import { PkmnSelector } from "../components/PkmnSelector";
 import { Select } from "../components/Select";
 import {
   MATCHUP_RESULT_OPTIONS,
@@ -26,10 +23,10 @@ interface EditMatchupRecordModalProps {
   onClose: () => void;
   onUpdated: () => void;
   record: MatchupRecord | null;
-  userPrimaryGroups: PkmnSelectorGroup[];
-  userSecondaryGroups: PkmnSelectorGroup[];
-  opponentPrimaryGroups: PkmnSelectorGroup[];
-  opponentSecondaryGroups: PkmnSelectorGroup[];
+  userPrimaryGroups: PokemonOptionGroup[];
+  userSecondaryGroups: PokemonOptionGroup[];
+  opponentPrimaryGroups: PokemonOptionGroup[];
+  opponentSecondaryGroups: PokemonOptionGroup[];
   formatOptions: string[];
   latestSetOptions: string[];
   onUpdateRecord: (
@@ -79,23 +76,18 @@ export function EditMatchupRecordModal({
   const [error, setError] = useState("");
 
   const handleDeckPokemonChange = (value: string, name?: string) => {
-    const normalized = normalizePokemonValue(value);
-    if (normalized === null) {
-      return;
-    }
-
     switch (name) {
       case "editUserPrimaryPokemon":
-        setUserPrimaryPokemon(normalized);
+        setUserPrimaryPokemon(value);
         break;
       case "editUserSecondaryPokemon":
-        setUserSecondaryPokemon(normalized);
+        setUserSecondaryPokemon(value);
         break;
       case "editOpponentPrimaryPokemon":
-        setOpponentPrimaryPokemon(normalized);
+        setOpponentPrimaryPokemon(value);
         break;
       case "editOpponentSecondaryPokemon":
-        setOpponentSecondaryPokemon(normalized);
+        setOpponentSecondaryPokemon(value);
         break;
       default:
         break;

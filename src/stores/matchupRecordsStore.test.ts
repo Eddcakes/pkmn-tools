@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createMatchupRecordsStore,
   MATCHUP_RECORDS_STORAGE_KEY,
-  type MatchupRecordRemoteAdapter
+  type MatchupRecordRemoteAdapter,
+  validateMatchupRecordDraft
 } from "@/stores/matchupRecordsStore";
 import { createMemoryStorage } from "@/stores/reactiveStorage";
 import type { MatchupRecord } from "@/utils/matchupRecords";
@@ -256,5 +257,64 @@ describe("matchupRecordsStore", () => {
     });
     expect(remote.upsert).toHaveBeenCalledWith(updated);
     expect(store.getSnapshot()[0]?.notes).toBe("fresh convex notes");
+  });
+
+  it("validates and normalizes Matchup Record drafts", () => {
+    expect(
+      validateMatchupRecordDraft({
+        userPrimaryPokemon: "",
+        userSecondaryPokemon: "dusknoir",
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: "",
+        result: "win",
+        format: "",
+        latestSet: "",
+        notes: ""
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please select a primary Pokemon for your deck"
+    });
+
+    expect(
+      validateMatchupRecordDraft({
+        userPrimaryPokemon: "dragapult",
+        userSecondaryPokemon: "",
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: "",
+        result: "win",
+        format: "H-on",
+        latestSet: "",
+        notes: ""
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please select latest set when format is selected"
+    });
+
+    expect(
+      validateMatchupRecordDraft({
+        userPrimaryPokemon: "Dragapult",
+        userSecondaryPokemon: "Dusknoir",
+        opponentPrimaryPokemon: "Charizard",
+        opponentSecondaryPokemon: "",
+        result: "win",
+        format: " H-on ",
+        latestSet: " PBL ",
+        notes: " clean win "
+      })
+    ).toEqual({
+      ok: true,
+      data: {
+        userPrimaryPokemon: "dragapult",
+        userSecondaryPokemon: "dusknoir",
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: undefined,
+        result: "win",
+        format: "H-on",
+        latestSet: "PBL",
+        notes: "clean win"
+      }
+    });
   });
 });

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
+import { normalizePokemonSlug } from "@/utils/deckArchetype";
 import {
   POKEMON_SPRITE_RECTS,
   POKEMON_SPRITE_SHEET_HEIGHT,
@@ -22,7 +22,7 @@ export interface PokemonSpriteLayout {
 }
 
 export function getPokemonSpriteFrame(pokemon?: string): PokemonSpriteFrame {
-  const normalized = normalizeStoredPokemonSlug(pokemon);
+  const normalized = normalizePokemonSlug(pokemon);
   const rect =
     normalized !== undefined && Object.hasOwn(POKEMON_SPRITE_RECTS, normalized)
       ? POKEMON_SPRITE_RECTS[normalized]

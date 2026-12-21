@@ -107,7 +107,7 @@ function normalizeRecentList(values?: string[]): string[] {
     const key = trimmed.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    result.push(trimmed);
+    result.push(key);
     if (result.length >= MAX_RECENT_POKEMON) break;
   }
 

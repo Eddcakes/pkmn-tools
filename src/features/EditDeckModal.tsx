@@ -1,7 +1,10 @@
 import { type SubmitEvent, useId, useState } from "react";
 
-import type { SavedDeck, UpdateSavedDeckInput } from "@/stores/savedDecksStore";
-import { validateSavedDeckDraft } from "@/utils/matchupDeck";
+import {
+  type SavedDeck,
+  type UpdateSavedDeckInput,
+  validateSavedDeckDraft
+} from "@/stores/savedDecksStore";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";

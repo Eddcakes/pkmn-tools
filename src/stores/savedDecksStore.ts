@@ -1,4 +1,4 @@
-import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
+import { normalizePokemonSlug } from "@/utils/deckArchetype";
 
 import {
   createReactiveValueStore,
@@ -48,6 +48,42 @@ function defaultGenerateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+export interface SavedDeckDraft {
+  label: string;
+  deckList: string;
+  primaryPokemon: string;
+  secondaryPokemon: string;
+}
+
+export function validateSavedDeckDraft(
+  draft: SavedDeckDraft
+): { ok: true; data: CreateSavedDeckInput } | { ok: false; error: string } {
+  const label = draft.label.trim();
+  if (!label) {
+    return { ok: false, error: "Please enter a label for the deck" };
+  }
+
+  const deckList = draft.deckList.trim();
+  if (!deckList) {
+    return { ok: false, error: "Please enter a deck list" };
+  }
+
+  const primaryPokemon = normalizePokemonSlug(draft.primaryPokemon);
+  if (!primaryPokemon) {
+    return { ok: false, error: "Please select a deck primary Pokemon" };
+  }
+
+  const secondaryPokemon = normalizePokemonSlug(draft.secondaryPokemon);
+  if (draft.secondaryPokemon.trim() && !secondaryPokemon) {
+    return { ok: false, error: "Please select a valid secondary Pokemon" };
+  }
+
+  return {
+    ok: true,
+    data: { label, deckList, primaryPokemon, secondaryPokemon }
+  };
+}
+
 export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
   if (!rawDeck || typeof rawDeck !== "object") {
     return null;
@@ -68,7 +104,7 @@ export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
     typeof deck.updatedAt === "string" ? deck.updatedAt : deck.createdAt;
   const primaryPokemon =
     typeof deck.primaryPokemon === "string"
-      ? normalizeStoredPokemonSlug(deck.primaryPokemon)
+      ? normalizePokemonSlug(deck.primaryPokemon)
       : undefined;
   if (!primaryPokemon) {
     return null;
@@ -76,7 +112,7 @@ export function normalizeSavedDeck(rawDeck: unknown): SavedDeck | null {
 
   const secondaryPokemon =
     typeof deck.secondaryPokemon === "string"
-      ? normalizeStoredPokemonSlug(deck.secondaryPokemon)
+      ? normalizePokemonSlug(deck.secondaryPokemon)
       : undefined;
 
   return {
@@ -129,9 +165,8 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     remote?: SavedDeckRemoteAdapter
   ): Promise<SavedDeck> => {
     const timestamp = now();
-    const primaryPokemon =
-      normalizeStoredPokemonSlug(input.primaryPokemon) ?? "";
-    const secondaryPokemon = normalizeStoredPokemonSlug(input.secondaryPokemon);
+    const primaryPokemon = normalizePokemonSlug(input.primaryPokemon) ?? "";
+    const secondaryPokemon = normalizePokemonSlug(input.secondaryPokemon);
     const deck: SavedDeck = {
       id: generateId(),
       label: input.label.trim(),
@@ -177,11 +212,11 @@ export function createSavedDecksStore(options: SavedDecksStoreOptions = {}) {
     const hasPrimaryPokemonUpdate = updates.primaryPokemon !== undefined;
     const hasSecondaryPokemonUpdate = updates.secondaryPokemon !== undefined;
     const nextPrimaryPokemon = hasPrimaryPokemonUpdate
-      ? (normalizeStoredPokemonSlug(updates.primaryPokemon) ??
+      ? (normalizePokemonSlug(updates.primaryPokemon) ??
         baseDeck.primaryPokemon)
       : baseDeck.primaryPokemon;
     const nextSecondaryPokemon = hasSecondaryPokemonUpdate
-      ? normalizeStoredPokemonSlug(updates.secondaryPokemon)
+      ? normalizePokemonSlug(updates.secondaryPokemon)
       : baseDeck.secondaryPokemon;
     const updatedAt = now();
 

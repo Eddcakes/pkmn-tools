@@ -1,4 +1,4 @@
-import { formatDeckArchetype } from "./matchupDeck";
+import { formatDeckArchetype } from "./deckArchetype";
 
 export type MatchupResult = "win" | "loss" | "tie";
 

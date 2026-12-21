@@ -11,15 +11,14 @@ import { IconButton } from "@/components/IconButton";
 import { CogIcon } from "@/components/Icons";
 import { PkmnSelector } from "@/components/PkmnSelector";
 import { Select, type SelectOption } from "@/components/Select";
-import type { CreateMatchupRecordInput } from "@/stores/matchupRecordsStore";
+import {
+  type CreateMatchupRecordInput,
+  validateMatchupRecordDraft
+} from "@/stores/matchupRecordsStore";
 import {
   type MatchupSettings,
   updateRecentPokemonSettings
 } from "@/stores/matchupSettingsStore";
-import {
-  normalizePokemonValue,
-  validateMatchupRecordDraft
-} from "@/utils/matchupDeck";
 import type { MatchupPokemonGroups } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 
@@ -28,16 +27,6 @@ const RESULT_BUTTON_OPTIONS: ButtonGroupOption<MatchupResult>[] = [
   { value: "loss", label: "L", ariaLabel: "Loss" },
   { value: "tie", label: "T", ariaLabel: "Tie" }
 ];
-
-function setNormalizedPokemon(
-  value: string,
-  setter: (nextValue: string) => void
-) {
-  const normalized = normalizePokemonValue(value);
-  if (normalized !== null) {
-    setter(normalized);
-  }
-}
 
 interface AddMatchupRecordFormProps {
   settings: MatchupSettings;
@@ -162,9 +151,7 @@ export function AddMatchupRecordForm({
             id="user-primary-pokemon"
             name="userPrimaryPokemon"
             value={userPrimaryPokemon}
-            onChange={(value) =>
-              setNormalizedPokemon(value, setUserPrimaryPokemon)
-            }
+            onChange={setUserPrimaryPokemon}
             groups={pokemonGroups.userPrimary}
             label="Primary Pokemon"
             hideLabel
@@ -177,9 +164,7 @@ export function AddMatchupRecordForm({
             id="user-secondary-pokemon"
             name="userSecondaryPokemon"
             value={userSecondaryPokemon}
-            onChange={(value) =>
-              setNormalizedPokemon(value, setUserSecondaryPokemon)
-            }
+            onChange={setUserSecondaryPokemon}
             groups={pokemonGroups.userSecondary}
             label="Secondary Pokemon (Optional)"
             hideLabel
@@ -196,9 +181,7 @@ export function AddMatchupRecordForm({
             id="opponent-primary-pokemon"
             name="opponentPrimaryPokemon"
             value={opponentPrimaryPokemon}
-            onChange={(value) =>
-              setNormalizedPokemon(value, setOpponentPrimaryPokemon)
-            }
+            onChange={setOpponentPrimaryPokemon}
             groups={pokemonGroups.opponentPrimary}
             label="Primary Pokemon"
             hideLabel
@@ -211,9 +194,7 @@ export function AddMatchupRecordForm({
             id="opponent-secondary-pokemon"
             name="opponentSecondaryPokemon"
             value={opponentSecondaryPokemon}
-            onChange={(value) =>
-              setNormalizedPokemon(value, setOpponentSecondaryPokemon)
-            }
+            onChange={setOpponentSecondaryPokemon}
             groups={pokemonGroups.opponentSecondary}
             label="Secondary Pokemon (Optional)"
             hideLabel

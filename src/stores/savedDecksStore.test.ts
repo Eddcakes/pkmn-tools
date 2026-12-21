@@ -6,7 +6,8 @@ import {
   normalizeSavedDecks,
   SAVED_DECKS_STORAGE_KEY,
   type SavedDeck,
-  type SavedDeckRemoteAdapter
+  type SavedDeckRemoteAdapter,
+  validateSavedDeckDraft
 } from "@/stores/savedDecksStore";
 
 describe("savedDecksStore", () => {
@@ -219,5 +220,60 @@ describe("savedDecksStore", () => {
     });
     expect(remote.upsert).toHaveBeenCalledWith(updated);
     expect(store.getSnapshot()[0]?.secondaryPokemon).toBe("dusknoir");
+  });
+
+  it("validates and normalizes Saved Deck drafts", () => {
+    expect(
+      validateSavedDeckDraft({
+        label: "  ",
+        deckList: "4 Dreepy TWM 128",
+        primaryPokemon: "dragapult",
+        secondaryPokemon: ""
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please enter a label for the deck"
+    });
+
+    expect(
+      validateSavedDeckDraft({
+        label: "Pult Noir",
+        deckList: "  ",
+        primaryPokemon: "dragapult",
+        secondaryPokemon: ""
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please enter a deck list"
+    });
+
+    expect(
+      validateSavedDeckDraft({
+        label: "Pult Noir",
+        deckList: "4 Dreepy TWM 128",
+        primaryPokemon: "",
+        secondaryPokemon: "dusknoir"
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please select a deck primary Pokemon"
+    });
+
+    expect(
+      validateSavedDeckDraft({
+        label: " Pult Noir ",
+        deckList: " 4 Dreepy TWM 128 ",
+        primaryPokemon: "Dragapult",
+        secondaryPokemon: "Dusknoir"
+      })
+    ).toEqual({
+      ok: true,
+      data: {
+        label: "Pult Noir",
+        deckList: "4 Dreepy TWM 128",
+        primaryPokemon: "dragapult",
+        secondaryPokemon: "dusknoir"
+      }
+    });
   });
 });

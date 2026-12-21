@@ -1,3 +1,5 @@
+import { normalizePokemonSlug } from "@/utils/deckArchetype";
+
 import {
   createReactiveValueStore,
   type KeyValueStorage
@@ -71,18 +73,13 @@ function normalizeRecentPokemonList(values: unknown): string[] {
       continue;
     }
 
-    const trimmed = value.trim();
-    if (!trimmed) {
+    const slug = normalizePokemonSlug(value);
+    if (!slug || seen.has(slug)) {
       continue;
     }
 
-    const dedupeKey = trimmed.toLowerCase();
-    if (seen.has(dedupeKey)) {
-      continue;
-    }
-
-    seen.add(dedupeKey);
-    normalized.push(trimmed);
+    seen.add(slug);
+    normalized.push(slug);
 
     if (normalized.length >= MAX_RECENT_POKEMON) {
       break;
@@ -96,21 +93,12 @@ function prependRecentPokemon(
   existing: string[],
   nextValue?: string
 ): string[] {
-  if (!nextValue) {
+  const slug = normalizePokemonSlug(nextValue);
+  if (!slug) {
     return existing;
   }
 
-  const trimmed = nextValue.trim();
-  if (!trimmed) {
-    return existing;
-  }
-
-  const dedupeKey = trimmed.toLowerCase();
-  const filtered = existing.filter(
-    (value) => value.toLowerCase() !== dedupeKey
-  );
-
-  return [trimmed, ...filtered].slice(0, MAX_RECENT_POKEMON);
+  return normalizeRecentPokemonList([slug, ...existing]);
 }
 
 export function normalizeMatchupSettings(raw: unknown): MatchupSettings {

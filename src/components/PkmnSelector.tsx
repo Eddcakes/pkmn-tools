@@ -12,21 +12,17 @@ import {
   useState
 } from "react";
 
-import { POKEMON_SEARCH_ENTRIES } from "@/utils/pokemon";
+import {
+  POKEMON_VISIBLE_OPTIONS,
+  type PokemonOption,
+  type PokemonOptionGroup
+} from "@/utils/deckArchetype";
 
 import { CheckIcon, ChevronIcon, CrossIcon } from "./Icons";
 import { PokemonSprite } from "./PokemonSprite";
 
-export interface PkmnSelectorOption {
-  value: string;
-  label: string;
-  show?: boolean;
-}
-
-export interface PkmnSelectorGroup {
-  label: string;
-  options: PkmnSelectorOption[];
-}
+export type PkmnSelectorOption = PokemonOption;
+export type PkmnSelectorGroup = PokemonOptionGroup;
 
 interface PkmnSelectorProps {
   id?: string;
@@ -89,12 +85,7 @@ export function PkmnSelector({
         .filter((group) => group.options.length > 0);
     }
 
-    const fallbackOptions =
-      options ??
-      POKEMON_SEARCH_ENTRIES.filter((entry) => entry.show).map((entry) => ({
-        value: entry.value,
-        label: entry.label
-      }));
+    const fallbackOptions = options ?? POKEMON_VISIBLE_OPTIONS;
 
     const visibleFallbackOptions = fallbackOptions.filter(isVisibleOption);
 

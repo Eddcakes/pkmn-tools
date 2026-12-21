@@ -1,7 +1,5 @@
-import type { PkmnSelectorGroup } from "../components/PkmnSelector";
-import { normalizePokemonFilterValue } from "./matchupDeck";
+import { normalizePokemonSlug, type PokemonOptionGroup } from "./deckArchetype";
 import type { MatchupRecord } from "./matchupRecords";
-import { getPokemonLabel, POKEMON_VISIBLE_OPTIONS } from "./pokemon";
 
 export interface MatchupRecordFilters {
   userPrimary: string;
@@ -20,10 +18,10 @@ export type MatchupDeckFilters = Pick<
 >;
 
 export interface MatchupPokemonGroups {
-  userPrimary: PkmnSelectorGroup[];
-  userSecondary: PkmnSelectorGroup[];
-  opponentPrimary: PkmnSelectorGroup[];
-  opponentSecondary: PkmnSelectorGroup[];
+  userPrimary: PokemonOptionGroup[];
+  userSecondary: PokemonOptionGroup[];
+  opponentPrimary: PokemonOptionGroup[];
+  opponentSecondary: PokemonOptionGroup[];
 }
 
 export const MATCHUP_FILTER_PARAM_KEYS = [
@@ -92,16 +90,13 @@ export function parseMatchupFiltersFromSearchParams(
   searchParams: Pick<URLSearchParams, "get">
 ): MatchupRecordFilters {
   return {
-    userPrimary: normalizePokemonFilterValue(searchParams.get("userPrimary")),
-    userSecondary: normalizePokemonFilterValue(
-      searchParams.get("userSecondary")
-    ),
-    opponentPrimary: normalizePokemonFilterValue(
-      searchParams.get("opponentPrimary")
-    ),
-    opponentSecondary: normalizePokemonFilterValue(
-      searchParams.get("opponentSecondary")
-    ),
+    userPrimary: normalizePokemonSlug(searchParams.get("userPrimary")) ?? "",
+    userSecondary:
+      normalizePokemonSlug(searchParams.get("userSecondary")) ?? "",
+    opponentPrimary:
+      normalizePokemonSlug(searchParams.get("opponentPrimary")) ?? "",
+    opponentSecondary:
+      normalizePokemonSlug(searchParams.get("opponentSecondary")) ?? "",
     format: normalizeTrimmedValue(searchParams.get("format")),
     set: normalizeTrimmedValue(searchParams.get("set")),
     from: normalizeDateFilterValue(searchParams.get("from")),
@@ -117,7 +112,7 @@ export function normalizeMatchupFilterValue<
     case "userSecondary":
     case "opponentPrimary":
     case "opponentSecondary":
-      return normalizePokemonFilterValue(value);
+      return normalizePokemonSlug(value) ?? "";
     case "from":
     case "to":
       return normalizeDateFilterValue(value);
@@ -260,33 +255,4 @@ export function filterMatchupRecords(
 
     return true;
   });
-}
-
-export function buildPokemonGroups(
-  recentValues: string[],
-  recentGroupLabel = "Recent"
-): PkmnSelectorGroup[] {
-  const recentOptions = recentValues
-    .map((value) => {
-      const label = getPokemonLabel(value);
-      return label ? { value, label } : null;
-    })
-    .filter((option): option is { value: string; label: string } =>
-      Boolean(option)
-    );
-
-  return [
-    ...(recentOptions.length > 0
-      ? [
-          {
-            label: recentGroupLabel,
-            options: recentOptions
-          }
-        ]
-      : []),
-    {
-      label: "All Pokemon",
-      options: POKEMON_VISIBLE_OPTIONS
-    }
-  ];
 }

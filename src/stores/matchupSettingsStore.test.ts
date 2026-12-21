@@ -15,9 +15,9 @@ describe("matchupSettingsStore", () => {
         defaultFormat: " H-on ",
         defaultSet: " pbl ",
         recentUserPrimary: [
+          " Dragapult ",
           "dragapult",
-          "Dragapult",
-          "charizard",
+          "Charizard",
           "gardevoir",
           "gholdengo",
           "raging-bolt",
@@ -90,8 +90,8 @@ describe("matchupSettingsStore", () => {
         ]
       },
       {
-        userPrimary: "dragapult",
-        opponentPrimary: "gholdengo"
+        userPrimary: " Dragapult ",
+        opponentPrimary: "Gholdengo"
       }
     );
 
