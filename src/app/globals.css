@@ -3,4 +3,9 @@
 /* Force scrollbar to always be visible to prevent layout shift */
 html {
   overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+html:has(dialog[open][aria-modal="true"]) {
+  overflow: hidden;
 }
