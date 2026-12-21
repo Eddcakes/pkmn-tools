@@ -30,7 +30,7 @@ export function DeckPokemonBadge({
           <PokemonSprite pokemon={secondary} className={BADGE_SPRITE_CLASS} />
         )}
       </span>
-      <span className="hidden min-[480px]:inline">{displayLabel}</span>
+      <span className="sr-only min-[480px]:not-sr-only">{displayLabel}</span>
     </span>
   );
 }

@@ -1,13 +1,10 @@
 import { preload } from "react-dom";
 
 import pokemonSpriteSheet from "@/assets/pokemon-sprites.webp";
-import { normalizeStoredPokemonSlug } from "@/utils/matchupDeck";
-import { getPokemonLabel } from "@/utils/pokemon";
-import { getPokemonSpriteStyle } from "@/utils/pokemonSprites";
+import { getPokemonSpriteLayout } from "@/utils/pokemonSprites";
 
 interface PokemonSpriteProps {
   pokemon?: string;
-  alt?: string;
   className?: string;
 }
 
@@ -18,29 +15,30 @@ const SPRITE_SHEET_URL =
 
 export function PokemonSprite({
   pokemon,
-  alt,
   className = "size-6"
 }: PokemonSpriteProps) {
   preload(SPRITE_SHEET_URL, { as: "image" });
 
-  const normalized = normalizeStoredPokemonSlug(pokemon);
-  const altText =
-    alt ??
-    (normalized ? (getPokemonLabel(normalized) ?? normalized) : "Substitute");
+  const { frameStyle, imageStyle } = getPokemonSpriteLayout(pokemon);
 
   return (
-    /* oxlint-disable jsx-a11y/prefer-tag-over-role -- CSS spritesheet tile rendered via background-image */
     <span
-      role="img"
-      aria-label={altText}
+      aria-hidden="true"
       className={`inline-flex items-center justify-center overflow-hidden ${className}`.trim()}
     >
       <span
-        aria-hidden="true"
-        className="block shrink-0"
-        style={getPokemonSpriteStyle(SPRITE_SHEET_URL, normalized)}
-      />
+        className="relative block shrink-0 overflow-hidden"
+        style={frameStyle}
+      >
+        <img
+          src={SPRITE_SHEET_URL}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="pointer-events-none absolute max-w-none select-none"
+          style={imageStyle}
+        />
+      </span>
     </span>
-    /* oxlint-enable jsx-a11y/prefer-tag-over-role */
   );
 }

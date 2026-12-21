@@ -10,60 +10,42 @@ import {
 export const SUBSTITUTE_SPRITE_SLUG = "substitute";
 
 export interface PokemonSpriteFrame {
-  slug: string;
   x: number;
   y: number;
   width: number;
   height: number;
-  isFallback: boolean;
+}
+
+export interface PokemonSpriteLayout {
+  frameStyle: CSSProperties;
+  imageStyle: CSSProperties;
 }
 
 export function getPokemonSpriteFrame(pokemon?: string): PokemonSpriteFrame {
   const normalized = normalizeStoredPokemonSlug(pokemon);
-  const directRect =
-    normalized !== undefined ? POKEMON_SPRITE_RECTS[normalized] : undefined;
+  const rect =
+    normalized !== undefined && Object.hasOwn(POKEMON_SPRITE_RECTS, normalized)
+      ? POKEMON_SPRITE_RECTS[normalized]
+      : POKEMON_SPRITE_RECTS[SUBSTITUTE_SPRITE_SLUG];
 
-  const isFallback = normalized === undefined || directRect === undefined;
-  const slug =
-    normalized !== undefined && directRect !== undefined
-      ? normalized
-      : SUBSTITUTE_SPRITE_SLUG;
-  const [x, y, width, height] =
-    directRect ?? POKEMON_SPRITE_RECTS[SUBSTITUTE_SPRITE_SLUG];
-
-  return {
-    slug,
-    x,
-    y,
-    width,
-    height,
-    isFallback
-  };
+  const [x, y, width, height] = rect;
+  return { x, y, width, height };
 }
 
-export function getPokemonSpriteStyle(
-  sheetUrl: string,
-  pokemon?: string
-): CSSProperties {
+export function getPokemonSpriteLayout(pokemon?: string): PokemonSpriteLayout {
   const { x, y, width, height } = getPokemonSpriteFrame(pokemon);
   const maxDim = Math.max(width, height);
-  const boxWidthPercent = (width / maxDim) * 100;
-  const boxHeightPercent = (height / maxDim) * 100;
-
-  const bgWidthPercent = (POKEMON_SPRITE_SHEET_WIDTH / width) * 100;
-  const bgHeightPercent = (POKEMON_SPRITE_SHEET_HEIGHT / height) * 100;
-
-  const xSpan = POKEMON_SPRITE_SHEET_WIDTH - width;
-  const ySpan = POKEMON_SPRITE_SHEET_HEIGHT - height;
-  const xPercent = xSpan > 0 ? (x / xSpan) * 100 : 0;
-  const yPercent = ySpan > 0 ? (y / ySpan) * 100 : 0;
 
   return {
-    width: `${boxWidthPercent.toFixed(6)}%`,
-    height: `${boxHeightPercent.toFixed(6)}%`,
-    backgroundImage: `url("${sheetUrl}")`,
-    backgroundRepeat: "no-repeat",
-    backgroundSize: `${bgWidthPercent.toFixed(6)}% ${bgHeightPercent.toFixed(6)}%`,
-    backgroundPosition: `${xPercent.toFixed(6)}% ${yPercent.toFixed(6)}%`
+    frameStyle: {
+      width: `${((width / maxDim) * 100).toFixed(6)}%`,
+      height: `${((height / maxDim) * 100).toFixed(6)}%`
+    },
+    imageStyle: {
+      width: `${((POKEMON_SPRITE_SHEET_WIDTH / width) * 100).toFixed(6)}%`,
+      height: `${((POKEMON_SPRITE_SHEET_HEIGHT / height) * 100).toFixed(6)}%`,
+      left: `${(-(x / width) * 100).toFixed(6)}%`,
+      top: `${(-(y / height) * 100).toFixed(6)}%`
+    }
   };
 }

@@ -181,7 +181,6 @@ export function PkmnSelector({
         <Combobox.InputGroup className="flex items-center w-full px-3 border border-gray-300 rounded-md bg-white focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent">
           <PokemonSprite
             pokemon={selectedItem?.value}
-            alt={selectedItem?.label ?? "Substitute"}
             className="w-6 h-6 shrink-0"
           />
 
@@ -409,7 +408,6 @@ function VirtualizedList({
 
               <PokemonSprite
                 pokemon={row.item.value}
-                alt={row.item.label}
                 className="col-start-2 h-6 w-6 shrink-0"
               />
 
