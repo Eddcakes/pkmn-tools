@@ -39,7 +39,7 @@ export const upsert = mutation({
       .first();
 
     if (existing) {
-      await ctx.db.patch(existing._id, {
+      await ctx.db.patch("savedDecks", existing._id, {
         label: args.label,
         deckList: args.deckList,
         primaryPokemon: args.primaryPokemon,
@@ -75,7 +75,7 @@ export const update = mutation({
 
     if (!existing) throw new Error("Not found");
 
-    await ctx.db.patch(existing._id, {
+    await ctx.db.patch("savedDecks", existing._id, {
       label: args.label,
       deckList: args.deckList,
       ...("primaryPokemon" in args
@@ -104,6 +104,6 @@ export const remove = mutation({
 
     if (!existing) return;
 
-    await ctx.db.delete(existing._id);
+    await ctx.db.delete("savedDecks", existing._id);
   }
 });

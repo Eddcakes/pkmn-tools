@@ -71,7 +71,7 @@ export const upsert = mutation({
       .first();
 
     if (existing) {
-      await ctx.db.patch(existing._id, normalizedSettings);
+      await ctx.db.patch("matchupSettings", existing._id, normalizedSettings);
     } else {
       await ctx.db.insert("matchupSettings", { userId, ...normalizedSettings });
     }

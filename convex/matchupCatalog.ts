@@ -231,7 +231,7 @@ async function replaceCategoryValuesInDb(
     .collect();
 
   for (const doc of existing) {
-    await ctx.db.delete(doc._id);
+    await ctx.db.delete("matchupCatalog", doc._id);
   }
 
   const now = new Date().toISOString();
@@ -310,7 +310,7 @@ export const appendCategoryValue = internalMutation({
 
     if (existingByValue) {
       const now = new Date().toISOString();
-      await ctx.db.patch(existingByValue._id, {
+      await ctx.db.patch("matchupCatalog", existingByValue._id, {
         isActive: true,
         updatedAt: now
       });
