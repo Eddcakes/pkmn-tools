@@ -1,22 +1,22 @@
 "use client";
 
-import { useAuthToken } from "@convex-dev/auth/react";
+import { useAuthActions, useAuthToken } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import type { ReactiveValueStore } from "@/stores/reactiveStorage";
 import {
+  type AuthSessionState,
   type CollectionSlice,
   DEFAULT_MATCHUP_SETTINGS,
   type MatchupSettings,
   normalizeMatchupSettings,
+  resolveDualSourceView,
+  runDualSourceWrite,
   userPersistence
 } from "@/stores/userPersistence";
 
 import { api } from "../../convex/_generated/api";
-
-const RECONNECTING_ERROR =
-  "Still reconnecting to your account. Please try again.";
 
 const emptySubscribe = () => () => {};
 
@@ -28,7 +28,7 @@ function useIsHydrated(): boolean {
   );
 }
 
-function usePersistenceAuth() {
+function usePersistenceAuth(): AuthSessionState {
   const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
   const authToken = useAuthToken();
   const hasAuthSession = isAuthenticated || authToken !== null;
@@ -43,7 +43,7 @@ function useDualSourceValue<T>({
   emptyValue,
   hasGuestValue
 }: {
-  auth: ReturnType<typeof usePersistenceAuth>;
+  auth: AuthSessionState;
   guestStore: Pick<
     ReactiveValueStore<T>,
     "subscribe" | "getSnapshot" | "getServerSnapshot"
@@ -71,27 +71,15 @@ function useDualSourceValue<T>({
     }
   }, [normalizedConvexValue, cloudCache]);
 
-  const useCloudView =
-    auth.isAuthenticated ||
-    ((auth.isAuthLoading || auth.hasAuthSession) && cachedCloudValue !== null);
-
-  const value = useCloudView
-    ? (normalizedConvexValue ?? cachedCloudValue ?? emptyValue)
-    : guestValue;
-
-  const hasVisibleData = useCloudView
-    ? normalizedConvexValue !== null || cachedCloudValue !== null
-    : hasGuestValue(guestValue);
-
-  const isLoading =
-    !isHydrated ||
-    (!hasVisibleData &&
-      (auth.isAuthLoading || auth.isAuthenticated || auth.hasAuthSession));
-
-  const isReconnecting =
-    !auth.isAuthenticated && (auth.hasAuthSession || useCloudView);
-
-  return { value, isLoading, isReconnecting };
+  return resolveDualSourceView({
+    isHydrated,
+    auth,
+    guestValue,
+    cachedCloudValue,
+    liveCloudValue: normalizedConvexValue,
+    emptyValue,
+    hasGuestValue
+  });
 }
 
 function useDualSourceCollection<
@@ -105,7 +93,7 @@ function useDualSourceCollection<
   upsertRemote,
   removeRemote
 }: {
-  auth: ReturnType<typeof usePersistenceAuth>;
+  auth: AuthSessionState;
   convexItems: unknown;
   slice: CollectionSlice<TItem, TCreate, TUpdate>;
   upsertRemote: (item: TItem) => Promise<unknown>;
@@ -129,51 +117,45 @@ function useDualSourceCollection<
     hasGuestValue: (guestItems) => guestItems.length > 0
   });
 
-  const create = async (input: TCreate): Promise<TItem> => {
-    if (isReconnecting) {
-      throw new Error(RECONNECTING_ERROR);
-    }
-    if (!auth.isAuthenticated) {
-      return slice.create(input);
-    }
+  const create = (input: TCreate): Promise<TItem> =>
+    runDualSourceWrite({
+      auth,
+      isReconnecting,
+      writeGuest: () => slice.create(input),
+      writeRemote: async () => {
+        const item = slice.buildCreate(input);
+        await upsertRemote(item);
+        return item;
+      }
+    });
 
-    const item = slice.buildCreate(input);
-    await upsertRemote(item);
-    return item;
-  };
+  const update = (id: string, updates: TUpdate): Promise<TItem | null> =>
+    runDualSourceWrite({
+      auth,
+      isReconnecting,
+      writeGuest: () => slice.update(id, updates),
+      writeRemote: async () => {
+        const existing = items.find((item) => item.id === id);
+        if (!existing) {
+          return null;
+        }
 
-  const update = async (
-    id: string,
-    updates: TUpdate
-  ): Promise<TItem | null> => {
-    if (isReconnecting) {
-      throw new Error(RECONNECTING_ERROR);
-    }
-    if (!auth.isAuthenticated) {
-      return slice.update(id, updates);
-    }
+        const updated = slice.buildUpdate(existing, updates);
+        await upsertRemote(updated);
+        return updated;
+      }
+    });
 
-    const existing = items.find((item) => item.id === id);
-    if (!existing) {
-      return null;
-    }
-
-    const updated = slice.buildUpdate(existing, updates);
-    await upsertRemote(updated);
-    return updated;
-  };
-
-  const remove = async (id: string): Promise<boolean> => {
-    if (isReconnecting) {
-      throw new Error(RECONNECTING_ERROR);
-    }
-    if (!auth.isAuthenticated) {
-      return slice.remove(id);
-    }
-
-    await removeRemote({ id });
-    return true;
-  };
+  const remove = (id: string): Promise<boolean> =>
+    runDualSourceWrite({
+      auth,
+      isReconnecting,
+      writeGuest: () => slice.remove(id),
+      writeRemote: async () => {
+        await removeRemote({ id });
+        return true;
+      }
+    });
 
   return { items, create, update, remove, isLoading };
 }
@@ -258,50 +240,48 @@ export function useMatchupSettings() {
     hasGuestValue: () => true
   });
 
-  const saveSettings = async (nextSettings: MatchupSettings): Promise<void> => {
-    if (isReconnecting) {
-      throw new Error(RECONNECTING_ERROR);
-    }
-    if (!auth.isAuthenticated) {
-      userPersistence.settings.save(nextSettings);
-      return;
-    }
-
-    await convexUpsert(normalizeMatchupSettings(nextSettings));
-  };
+  const saveSettings = (nextSettings: MatchupSettings): Promise<void> =>
+    runDualSourceWrite({
+      auth,
+      isReconnecting,
+      writeGuest: () => {
+        userPersistence.settings.save(nextSettings);
+      },
+      writeRemote: async () => {
+        await convexUpsert(normalizeMatchupSettings(nextSettings));
+      }
+    });
 
   return { settings, saveSettings, isLoading };
 }
 
+export function useUserAuth() {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { signIn, signOut } = useAuthActions();
+
+  return {
+    isAuthenticated,
+    isLoading,
+    signIn: async (provider: string) => {
+      await signIn(provider);
+    },
+    signOut: () => userPersistence.signOut(signOut)
+  };
+}
+
 export function useSyncOnLogin() {
   const auth = usePersistenceAuth();
-  const hasSynced = useRef(false);
   const syncMutation = useMutation(api.syncLocalData.syncOnLogin);
 
   useEffect(() => {
-    if (!auth.isAuthLoading && !auth.hasAuthSession) {
-      hasSynced.current = false;
-      userPersistence.clearCloudCache();
-      return;
-    }
-
-    if (!auth.isAuthenticated) {
-      hasSynced.current = false;
-      return;
-    }
-
-    if (hasSynced.current) {
-      return;
-    }
-
-    hasSynced.current = true;
-
-    void userPersistence
-      .syncGuestData((payload) => syncMutation(payload))
-      .catch((error) => {
-        console.error("Sync on login failed:", error);
-        hasSynced.current = false;
-      });
+    userPersistence.reconcileAuthSession(
+      {
+        isAuthenticated: auth.isAuthenticated,
+        isAuthLoading: auth.isAuthLoading,
+        hasAuthSession: auth.hasAuthSession
+      },
+      (payload) => syncMutation(payload)
+    );
   }, [
     auth.isAuthenticated,
     auth.hasAuthSession,

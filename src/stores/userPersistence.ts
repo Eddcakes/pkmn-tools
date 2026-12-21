@@ -8,6 +8,9 @@ import {
 
 export type { MatchupRecord, MatchupResult };
 
+export const RECONNECTING_ERROR =
+  "Still reconnecting to your account. Please try again.";
+
 export const MATCHUP_RECORDS_STORAGE_KEY = "pokemon-matchup-records";
 export const SAVED_DECKS_STORAGE_KEY = "pokemon-saved-decks";
 export const MATCHUP_SETTINGS_STORAGE_KEY = "pokemon-matchup-settings";
@@ -97,10 +100,23 @@ export interface GuestSyncPayload {
   localSettings: MatchupSettings;
 }
 
+export interface AuthSessionState {
+  isAuthenticated: boolean;
+  isAuthLoading: boolean;
+  hasAuthSession: boolean;
+}
+
+export interface DualSourceView<T> {
+  value: T;
+  isLoading: boolean;
+  isReconnecting: boolean;
+}
+
 export interface UserPersistenceOptions {
   storage?: KeyValueStorage | null;
   now?: () => string;
   generateId?: () => string;
+  onSyncError?: (error: unknown) => void;
 }
 
 export const DEFAULT_MATCHUP_SETTINGS: MatchupSettings = {
@@ -111,6 +127,66 @@ export const DEFAULT_MATCHUP_SETTINGS: MatchupSettings = {
   recentOpponentPrimary: [],
   recentOpponentSecondary: []
 };
+
+export function resolveDualSourceView<T>({
+  isHydrated,
+  auth,
+  guestValue,
+  cachedCloudValue,
+  liveCloudValue,
+  emptyValue,
+  hasGuestValue
+}: {
+  isHydrated: boolean;
+  auth: AuthSessionState;
+  guestValue: T;
+  cachedCloudValue: T | null;
+  liveCloudValue: T | null;
+  emptyValue: T;
+  hasGuestValue: (value: T) => boolean;
+}): DualSourceView<T> {
+  const useCloudView =
+    auth.isAuthenticated ||
+    ((auth.isAuthLoading || auth.hasAuthSession) && cachedCloudValue !== null);
+
+  const value = useCloudView
+    ? (liveCloudValue ?? cachedCloudValue ?? emptyValue)
+    : guestValue;
+
+  const hasVisibleData = useCloudView
+    ? liveCloudValue !== null || cachedCloudValue !== null
+    : hasGuestValue(guestValue);
+
+  const isLoading =
+    !isHydrated ||
+    (!hasVisibleData &&
+      (auth.isAuthLoading || auth.isAuthenticated || auth.hasAuthSession));
+
+  const isReconnecting =
+    !auth.isAuthenticated && (auth.hasAuthSession || useCloudView);
+
+  return { value, isLoading, isReconnecting };
+}
+
+export async function runDualSourceWrite<T>({
+  auth,
+  isReconnecting,
+  writeGuest,
+  writeRemote
+}: {
+  auth: Pick<AuthSessionState, "isAuthenticated">;
+  isReconnecting: boolean;
+  writeGuest: () => T | Promise<T>;
+  writeRemote: () => Promise<T>;
+}): Promise<T> {
+  if (isReconnecting) {
+    throw new Error(RECONNECTING_ERROR);
+  }
+  if (!auth.isAuthenticated) {
+    return writeGuest();
+  }
+  return writeRemote();
+}
 
 function defaultGenerateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -202,7 +278,7 @@ export function validateMatchupRecordDraft(
   }
 
   const format = normalizeOptionalString(draft.format);
-  const latestSet = normalizeOptionalString(draft.latestSet);
+  const latestSet = normalizeSet(draft.latestSet);
   if (format && !latestSet) {
     return {
       ok: false,
@@ -278,7 +354,7 @@ export function normalizeMatchupRecord(raw: unknown): MatchupRecord | null {
     c.opponentSecondaryPokemon
   );
   const format = normalizeOptionalString(c.format);
-  const latestSet = normalizeOptionalString(c.latestSet);
+  const latestSet = normalizeSet(c.latestSet);
   const notes = normalizeOptionalString(c.notes);
 
   return {
@@ -519,6 +595,15 @@ export type CollectionSlice<
 export function createUserPersistence(options: UserPersistenceOptions = {}) {
   const now = options.now ?? (() => new Date().toISOString());
   const generateId = options.generateId ?? defaultGenerateId;
+  const onSyncError =
+    options.onSyncError ??
+    ((error: unknown) => {
+      console.error("Sync on login failed:", error);
+    });
+
+  let sessionGeneration = 0;
+  let hasSynced = false;
+  let inFlightSync = false;
 
   const records = createCollectionSlice<
     MatchupRecord,
@@ -539,7 +624,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
         input.opponentSecondaryPokemon
       );
       const format = normalizeOptionalString(input.format);
-      const latestSet = normalizeOptionalString(input.latestSet);
+      const latestSet = normalizeSet(input.latestSet);
       const notes = normalizeOptionalString(input.notes);
 
       return {
@@ -585,7 +670,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
           : existing.format;
       const latestSet =
         "latestSet" in updates
-          ? normalizeOptionalString(updates.latestSet)
+          ? normalizeSet(updates.latestSet)
           : existing.latestSet;
       const notes =
         "notes" in updates
@@ -707,31 +792,74 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
     settings.cloudCache.clear();
   };
 
-  const syncGuestData = async (
+  const reconcileAuthSession = (
+    auth: AuthSessionState,
     syncRemote: (payload: GuestSyncPayload) => Promise<unknown>
-  ): Promise<boolean> => {
-    if (!hasGuestData()) {
-      return false;
+  ): void => {
+    if (!auth.isAuthLoading && !auth.hasAuthSession) {
+      sessionGeneration += 1;
+      hasSynced = false;
+      clearCloudCache();
+      return;
     }
 
-    await syncRemote({
+    if (!auth.isAuthenticated) {
+      sessionGeneration += 1;
+      hasSynced = false;
+      return;
+    }
+
+    if (hasSynced || inFlightSync) {
+      return;
+    }
+
+    if (!hasGuestData()) {
+      hasSynced = true;
+      return;
+    }
+
+    const generation = sessionGeneration;
+    hasSynced = true;
+    inFlightSync = true;
+
+    void syncRemote({
       localDecks: decks.getSnapshot(),
       localRecords: records.getSnapshot(),
       localSettings: settings.getSnapshot()
-    });
+    })
+      .then(() => {
+        inFlightSync = false;
+        if (generation === sessionGeneration) {
+          clearGuestData();
+        }
+      })
+      .catch((error) => {
+        inFlightSync = false;
+        onSyncError(error);
+        if (generation === sessionGeneration) {
+          hasSynced = false;
+        }
+      });
+  };
 
-    clearGuestData();
-    return true;
+  const signOut = async (
+    signOutRemote: () => Promise<unknown>
+  ): Promise<void> => {
+    sessionGeneration += 1;
+    hasSynced = false;
+    try {
+      await signOutRemote();
+    } finally {
+      clearCloudCache();
+    }
   };
 
   return {
     records,
     decks,
     settings,
-    hasGuestData,
-    clearGuestData,
-    clearCloudCache,
-    syncGuestData
+    reconcileAuthSession,
+    signOut
   };
 }
 
