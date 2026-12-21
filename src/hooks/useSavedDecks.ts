@@ -5,6 +5,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 import {
   type CreateSavedDeckInput,
+  normalizeSavedDecks,
   type SavedDeck,
   type SavedDeckRemoteAdapter,
   savedDecksStore,
@@ -22,7 +23,6 @@ export function useSavedDecks() {
   );
 
   const convexUpsert = useMutation(api.savedDecks.upsert);
-  const convexUpdate = useMutation(api.savedDecks.update);
   const convexRemove = useMutation(api.savedDecks.remove);
 
   const localDecks = useSyncExternalStore(
@@ -34,15 +34,7 @@ export function useSavedDecks() {
   const decks = useMemo<SavedDeck[]>(
     () =>
       isAuthenticated && convexDecks !== undefined
-        ? convexDecks.map((d) => ({
-            id: d.clientId,
-            label: d.label,
-            deckList: d.deckList,
-            primaryPokemon: d.primaryPokemon,
-            secondaryPokemon: d.secondaryPokemon,
-            createdAt: d.createdAt,
-            updatedAt: d.updatedAt
-          }))
+        ? normalizeSavedDecks(convexDecks)
         : localDecks,
     [isAuthenticated, convexDecks, localDecks]
   );
@@ -53,7 +45,7 @@ export function useSavedDecks() {
         ? {
             upsert: async (deck) => {
               await convexUpsert({
-                clientId: deck.id,
+                id: deck.id,
                 label: deck.label,
                 deckList: deck.deckList,
                 primaryPokemon: deck.primaryPokemon,
@@ -62,26 +54,12 @@ export function useSavedDecks() {
                 updatedAt: deck.updatedAt
               });
             },
-            update: async (id, updates) => {
-              await convexUpdate({
-                clientId: id,
-                label: updates.label,
-                deckList: updates.deckList,
-                ...(updates.hasPrimaryPokemonUpdate
-                  ? { primaryPokemon: updates.primaryPokemon }
-                  : {}),
-                ...(updates.hasSecondaryPokemonUpdate
-                  ? { secondaryPokemon: updates.secondaryPokemon }
-                  : {}),
-                updatedAt: updates.updatedAt
-              });
-            },
             remove: async (id) => {
-              await convexRemove({ clientId: id });
+              await convexRemove({ id });
             }
           }
         : undefined,
-    [isAuthenticated, convexUpsert, convexUpdate, convexRemove]
+    [isAuthenticated, convexUpsert, convexRemove]
   );
 
   const saveDeck = useCallback(

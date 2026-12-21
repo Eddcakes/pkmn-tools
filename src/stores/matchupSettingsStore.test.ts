@@ -104,4 +104,40 @@ describe("matchupSettingsStore", () => {
     ]);
     expect(next.recentOpponentPrimary).toEqual(["gholdengo"]);
   });
+
+  it("clears defaultFormat and defaultSet while preserving recent Pokémon slots", async () => {
+    const storage = createMemoryStorage();
+    const store = createMatchupSettingsStore({ storage });
+    const upsert = vi.fn().mockResolvedValue(undefined);
+
+    await store.save({
+      defaultFormat: "H-on",
+      defaultSet: "PBL",
+      recentUserPrimary: ["dragapult"],
+      recentUserSecondary: ["dusknoir"],
+      recentOpponentPrimary: ["charizard"],
+      recentOpponentSecondary: []
+    });
+
+    const cleared = await store.save(
+      {
+        ...store.getSnapshot(),
+        defaultFormat: undefined,
+        defaultSet: undefined
+      },
+      { upsert }
+    );
+
+    expect(cleared).toEqual({
+      defaultFormat: undefined,
+      defaultSet: undefined,
+      recentUserPrimary: ["dragapult"],
+      recentUserSecondary: ["dusknoir"],
+      recentOpponentPrimary: ["charizard"],
+      recentOpponentSecondary: []
+    });
+    expect(store.getSnapshot().defaultFormat).toBeUndefined();
+    expect(store.getSnapshot().defaultSet).toBeUndefined();
+    expect(upsert).toHaveBeenCalledWith(cleared);
+  });
 });

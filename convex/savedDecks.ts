@@ -1,109 +1,36 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
 
-const MAX_SAVED_DECKS = 500;
+import { mutation, query } from "./_generated/server";
+import {
+  listUserSavedDecks,
+  removeSavedDeck,
+  requireAuthUserId,
+  savedDeckPayloadFields,
+  upsertSavedDeck
+} from "./model/userPersistence";
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    return ctx.db
-      .query("savedDecks")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(MAX_SAVED_DECKS);
+    return listUserSavedDecks(ctx, userId);
   }
 });
 
 export const upsert = mutation({
-  args: {
-    clientId: v.string(),
-    label: v.string(),
-    deckList: v.string(),
-    primaryPokemon: v.string(),
-    secondaryPokemon: v.optional(v.string()),
-    createdAt: v.string(),
-    updatedAt: v.string()
-  },
+  args: savedDeckPayloadFields,
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const existing = await ctx.db
-      .query("savedDecks")
-      .withIndex("by_user_and_client_id", (q) =>
-        q.eq("userId", userId).eq("clientId", args.clientId)
-      )
-      .first();
-
-    if (existing) {
-      await ctx.db.patch("savedDecks", existing._id, {
-        label: args.label,
-        deckList: args.deckList,
-        primaryPokemon: args.primaryPokemon,
-        secondaryPokemon: args.secondaryPokemon,
-        updatedAt: args.updatedAt
-      });
-      return existing._id;
-    }
-
-    return ctx.db.insert("savedDecks", { userId, ...args });
-  }
-});
-
-export const update = mutation({
-  args: {
-    clientId: v.string(),
-    label: v.string(),
-    deckList: v.string(),
-    primaryPokemon: v.optional(v.string()),
-    secondaryPokemon: v.optional(v.string()),
-    updatedAt: v.string()
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const existing = await ctx.db
-      .query("savedDecks")
-      .withIndex("by_user_and_client_id", (q) =>
-        q.eq("userId", userId).eq("clientId", args.clientId)
-      )
-      .first();
-
-    if (!existing) throw new Error("Not found");
-
-    await ctx.db.patch("savedDecks", existing._id, {
-      label: args.label,
-      deckList: args.deckList,
-      ...("primaryPokemon" in args
-        ? { primaryPokemon: args.primaryPokemon }
-        : {}),
-      ...("secondaryPokemon" in args
-        ? { secondaryPokemon: args.secondaryPokemon }
-        : {}),
-      updatedAt: args.updatedAt
-    });
+    const userId = await requireAuthUserId(ctx);
+    return upsertSavedDeck(ctx, userId, args);
   }
 });
 
 export const remove = mutation({
-  args: { clientId: v.string() },
+  args: { id: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const existing = await ctx.db
-      .query("savedDecks")
-      .withIndex("by_user_and_client_id", (q) =>
-        q.eq("userId", userId).eq("clientId", args.clientId)
-      )
-      .first();
-
-    if (!existing) return;
-
-    await ctx.db.delete("savedDecks", existing._id);
+    const userId = await requireAuthUserId(ctx);
+    await removeSavedDeck(ctx, userId, args.id);
   }
 });

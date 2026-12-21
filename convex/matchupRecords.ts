@@ -1,138 +1,36 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { normalizeOptionalFormatAndSet } from "./matchupCatalog";
-import { mutation, query } from "./_generated/server";
 
-const MAX_MATCHUP_RECORDS = 1000;
+import { mutation, query } from "./_generated/server";
+import {
+  listUserMatchupRecords,
+  matchupRecordPayloadFields,
+  removeMatchupRecord,
+  requireAuthUserId,
+  upsertMatchupRecord
+} from "./model/userPersistence";
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    return ctx.db
-      .query("matchupRecords")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(MAX_MATCHUP_RECORDS);
+    return listUserMatchupRecords(ctx, userId);
   }
 });
 
 export const upsert = mutation({
-  args: {
-    clientId: v.string(),
-    userPrimaryPokemon: v.string(),
-    userSecondaryPokemon: v.optional(v.string()),
-    opponentPrimaryPokemon: v.string(),
-    opponentSecondaryPokemon: v.optional(v.string()),
-    format: v.optional(v.string()),
-    latestSet: v.optional(v.string()),
-    result: v.union(v.literal("win"), v.literal("loss"), v.literal("tie")),
-    notes: v.optional(v.string()),
-    createdAt: v.string(),
-    updatedAt: v.string()
-  },
+  args: matchupRecordPayloadFields,
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const normalizedFormatAndSet = await normalizeOptionalFormatAndSet(ctx, {
-      format: args.format,
-      latestSet: args.latestSet
-    });
-
-    const existing = await ctx.db
-      .query("matchupRecords")
-      .withIndex("by_user_and_client_id", (q) =>
-        q.eq("userId", userId).eq("clientId", args.clientId)
-      )
-      .first();
-
-    if (existing) {
-      await ctx.db.patch("matchupRecords", existing._id, {
-        userPrimaryPokemon: args.userPrimaryPokemon,
-        userSecondaryPokemon: args.userSecondaryPokemon,
-        opponentPrimaryPokemon: args.opponentPrimaryPokemon,
-        opponentSecondaryPokemon: args.opponentSecondaryPokemon,
-        format: normalizedFormatAndSet.format,
-        latestSet: normalizedFormatAndSet.latestSet,
-        result: args.result,
-        notes: args.notes,
-        updatedAt: args.updatedAt
-      });
-      return existing._id;
-    }
-
-    return ctx.db.insert("matchupRecords", {
-      userId,
-      ...args,
-      format: normalizedFormatAndSet.format,
-      latestSet: normalizedFormatAndSet.latestSet
-    });
-  }
-});
-
-export const update = mutation({
-  args: {
-    clientId: v.string(),
-    userPrimaryPokemon: v.optional(v.string()),
-    userSecondaryPokemon: v.optional(v.string()),
-    opponentPrimaryPokemon: v.optional(v.string()),
-    opponentSecondaryPokemon: v.optional(v.string()),
-    format: v.optional(v.string()),
-    latestSet: v.optional(v.string()),
-    result: v.optional(
-      v.union(v.literal("win"), v.literal("loss"), v.literal("tie"))
-    ),
-    notes: v.optional(v.string()),
-    updatedAt: v.string()
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const normalizedFormatAndSet = await normalizeOptionalFormatAndSet(ctx, {
-      format: args.format,
-      latestSet: args.latestSet
-    });
-
-    const existing = await ctx.db
-      .query("matchupRecords")
-      .withIndex("by_user_and_client_id", (q) =>
-        q.eq("userId", userId).eq("clientId", args.clientId)
-      )
-      .first();
-
-    if (!existing) throw new Error("Not found");
-
-    const { clientId, ...updates } = args;
-    await ctx.db.patch("matchupRecords", existing._id, {
-      ...updates,
-      ...(args.format !== undefined
-        ? { format: normalizedFormatAndSet.format }
-        : {}),
-      ...(args.latestSet !== undefined
-        ? { latestSet: normalizedFormatAndSet.latestSet }
-        : {})
-    });
+    const userId = await requireAuthUserId(ctx);
+    return upsertMatchupRecord(ctx, userId, args);
   }
 });
 
 export const remove = mutation({
-  args: { clientId: v.string() },
+  args: { id: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Not authenticated");
-
-    const existing = await ctx.db
-      .query("matchupRecords")
-      .withIndex("by_user_and_client_id", (q) =>
-        q.eq("userId", userId).eq("clientId", args.clientId)
-      )
-      .first();
-
-    if (!existing) return;
-
-    await ctx.db.delete("matchupRecords", existing._id);
+    const userId = await requireAuthUserId(ctx);
+    await removeMatchupRecord(ctx, userId, args.id);
   }
 });

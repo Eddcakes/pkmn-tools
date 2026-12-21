@@ -23,7 +23,6 @@ export function useMatchupRecords() {
   );
 
   const convexUpsert = useMutation(api.matchupRecords.upsert);
-  const convexUpdate = useMutation(api.matchupRecords.update);
   const convexRemove = useMutation(api.matchupRecords.remove);
 
   const localRecords = useSyncExternalStore(
@@ -35,21 +34,7 @@ export function useMatchupRecords() {
   const records = useMemo<MatchupRecord[]>(
     () =>
       isAuthenticated && convexRecords !== undefined
-        ? convexRecords.map((r) =>
-            normalizeMatchupRecord({
-              id: r.clientId,
-              userPrimaryPokemon: r.userPrimaryPokemon,
-              userSecondaryPokemon: r.userSecondaryPokemon,
-              opponentPrimaryPokemon: r.opponentPrimaryPokemon,
-              opponentSecondaryPokemon: r.opponentSecondaryPokemon,
-              format: r.format,
-              latestSet: r.latestSet,
-              result: r.result,
-              notes: r.notes,
-              createdAt: r.createdAt,
-              updatedAt: r.updatedAt
-            })
-          )
+        ? convexRecords.map(normalizeMatchupRecord)
         : localRecords,
     [isAuthenticated, convexRecords, localRecords]
   );
@@ -60,7 +45,7 @@ export function useMatchupRecords() {
         ? {
             upsert: async (record) => {
               await convexUpsert({
-                clientId: record.id,
+                id: record.id,
                 userPrimaryPokemon: record.userPrimaryPokemon,
                 userSecondaryPokemon: record.userSecondaryPokemon,
                 opponentPrimaryPokemon: record.opponentPrimaryPokemon,
@@ -73,18 +58,12 @@ export function useMatchupRecords() {
                 updatedAt: record.updatedAt ?? record.createdAt
               });
             },
-            update: async (id, updates) => {
-              await convexUpdate({
-                clientId: id,
-                ...updates
-              });
-            },
             remove: async (id) => {
-              await convexRemove({ clientId: id });
+              await convexRemove({ id });
             }
           }
         : undefined,
-    [isAuthenticated, convexUpsert, convexUpdate, convexRemove]
+    [isAuthenticated, convexUpsert, convexRemove]
   );
 
   const saveRecord = useCallback(

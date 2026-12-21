@@ -9,6 +9,27 @@ export default defineConfig({
     }
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"]
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "convex",
+          include: ["convex/**/*.test.ts"],
+          environment: "edge-runtime",
+          server: {
+            deps: {
+              inline: ["convex-test"]
+            }
+          }
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: "app",
+          include: ["src/**/*.test.{ts,tsx}"]
+        }
+      }
+    ]
   }
 });
