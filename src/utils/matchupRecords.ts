@@ -22,7 +22,7 @@ export interface MatchupRecord {
   result: MatchupResult;
   notes?: string;
   createdAt: string;
-  updatedAt?: string;
+  updatedAt: string;
 }
 
 export interface MatchupChartData {

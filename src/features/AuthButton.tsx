@@ -3,6 +3,8 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth } from "convex/react";
 
+import { userPersistence } from "@/stores/userPersistence";
+
 import { Button } from "../components/Button";
 
 export function AuthButton() {
@@ -19,7 +21,16 @@ export function AuthButton() {
 
   if (isAuthenticated) {
     return (
-      <Button variant="secondary" onClick={() => signOut()}>
+      <Button
+        variant="secondary"
+        onClick={async () => {
+          try {
+            await signOut();
+          } finally {
+            userPersistence.clearCloudCache();
+          }
+        }}
+      >
         Sign out
       </Button>
     );

@@ -17,8 +17,10 @@ import type {
 import type { MatchupRecord } from "@/utils/matchupRecords";
 
 const INITIAL_VISIBLE_RECORDS = 5;
+const SKELETON_ROWS = [0, 1, 2];
 
 interface MatchupRecordsListProps {
+  isLoading?: boolean;
   totalCount: number;
   filteredRecords: MatchupRecord[];
   filters: MatchupRecordFilters;
@@ -53,6 +55,7 @@ function getResultBadgeColour(result: string) {
 }
 
 export function MatchupRecordsList({
+  isLoading = false,
   totalCount,
   filteredRecords,
   filters,
@@ -80,10 +83,13 @@ export function MatchupRecordsList({
     <Card>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold text-gray-900">
-          Records ({filteredRecords.length}
-          {filteredRecords.length !== totalCount ? ` of ${totalCount}` : ""})
+          {isLoading
+            ? "Records"
+            : `Records (${filteredRecords.length}${
+                filteredRecords.length !== totalCount ? ` of ${totalCount}` : ""
+              })`}
         </h2>
-        {totalCount > 0 && (
+        {!isLoading && totalCount > 0 && (
           <Badge show={hasAnyFilter}>
             <Button
               size="sm"
@@ -115,7 +121,31 @@ export function MatchupRecordsList({
         </div>
       )}
 
-      {totalCount === 0 ? (
+      {isLoading ? (
+        <div aria-busy="true" className="space-y-4 loading-skeleton-delayed">
+          <output className="sr-only">Loading matchup records...</output>
+          {SKELETON_ROWS.map((row) => (
+            <div
+              key={row}
+              className="border border-gray-200 rounded-lg p-4 animate-pulse"
+            >
+              <div className="flex justify-center items-center mb-3 gap-3">
+                <div className="h-7 w-28 rounded-full bg-gray-200" />
+                <div className="h-4 w-5 rounded bg-gray-100" />
+                <div className="h-7 w-28 rounded-full bg-gray-200" />
+              </div>
+              <div className="flex justify-center items-center mb-3 gap-2">
+                <div className="h-5 w-12 rounded-full bg-gray-200" />
+                <div className="h-4 w-24 rounded bg-gray-100" />
+                <div className="h-5 w-12 rounded bg-gray-100" />
+              </div>
+              <div className="flex justify-end">
+                <div className="h-8 w-14 rounded bg-gray-100" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : totalCount === 0 ? (
         <div className="text-center py-12">
           <p className="text-gray-500 mb-4">No matchup records yet.</p>
           <p className="text-sm text-gray-400">

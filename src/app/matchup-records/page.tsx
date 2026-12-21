@@ -11,8 +11,10 @@ import { MatchupRecordsList } from "@/features/MatchupRecordsList";
 import { MatchupSettingsModal } from "@/features/MatchupSettingsModal";
 import { useMatchupCatalog } from "@/hooks/useMatchupCatalog";
 import { useMatchupRecordFilters } from "@/hooks/useMatchupRecordFilters";
-import { useMatchupRecords } from "@/hooks/useMatchupRecords";
-import { useMatchupSettings } from "@/hooks/useMatchupSettings";
+import {
+  useMatchupRecords,
+  useMatchupSettings
+} from "@/hooks/useUserPersistence";
 import { buildPokemonGroups } from "@/utils/deckArchetype";
 import {
   filterMatchupRecords,
@@ -25,8 +27,13 @@ import {
 } from "@/utils/matchupRecords";
 
 function MatchupRecordsPageContent() {
-  const { records, saveRecord, updateRecord, deleteRecord } =
-    useMatchupRecords();
+  const {
+    records,
+    saveRecord,
+    updateRecord,
+    deleteRecord,
+    isLoading: isRecordsLoading
+  } = useMatchupRecords();
   const { settings, saveSettings } = useMatchupSettings();
   const { formats, latestSets } = useMatchupCatalog();
   const {
@@ -94,18 +101,9 @@ function MatchupRecordsPageContent() {
     ]
   );
 
-  const sortedRecords = useMemo(
-    () =>
-      records.toSorted(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      ),
-    [records]
-  );
-
   const filteredRecords = useMemo(
-    () => filterMatchupRecords(sortedRecords, filters),
-    [sortedRecords, filters]
+    () => filterMatchupRecords(records, filters),
+    [records, filters]
   );
 
   const chartData = useMemo(
@@ -199,6 +197,7 @@ function MatchupRecordsPageContent() {
         {/* Records & Filters Section */}
         <div className="lg:col-span-2">
           <MatchupRecordsList
+            isLoading={isRecordsLoading}
             totalCount={records.length}
             filteredRecords={filteredRecords}
             filters={filters}

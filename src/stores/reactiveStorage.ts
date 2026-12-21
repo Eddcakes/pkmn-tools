@@ -8,9 +8,8 @@ export interface ReactiveValueStore<T> {
   getSnapshot: () => T;
   getServerSnapshot: () => T;
   subscribe: (listener: () => void) => () => void;
-  getRaw: () => string | null;
   write: (value: T) => void;
-  restoreRaw: (raw: string | null) => void;
+  clear: () => void;
 }
 
 interface CreateReactiveValueStoreOptions<T> {
@@ -67,7 +66,7 @@ export function createReactiveValueStore<T>({
     }
   };
 
-  const getRaw = (): string | null => {
+  const readRaw = (): string | null => {
     const activeStorage = resolveStorage();
     if (!activeStorage) {
       return null;
@@ -82,7 +81,7 @@ export function createReactiveValueStore<T>({
   };
 
   const getSnapshot = (): T => {
-    const raw = getRaw();
+    const raw = readRaw();
     if (raw === cachedRaw) {
       return cachedValue;
     }
@@ -104,8 +103,12 @@ export function createReactiveValueStore<T>({
   };
 
   const write = (value: T): void => {
-    const activeStorage = resolveStorage();
     const serialized = serialize(value);
+    if (cachedRaw === serialized && readRaw() === serialized) {
+      return;
+    }
+
+    const activeStorage = resolveStorage();
 
     if (activeStorage) {
       try {
@@ -123,22 +126,23 @@ export function createReactiveValueStore<T>({
     notify();
   };
 
-  const restoreRaw = (raw: string | null): void => {
+  const clear = (): void => {
+    if (cachedRaw === null && readRaw() === null) {
+      return;
+    }
+
     const activeStorage = resolveStorage();
 
     if (activeStorage) {
       try {
-        if (raw === null) {
-          activeStorage.removeItem(key);
-        } else {
-          activeStorage.setItem(key, raw);
-        }
+        activeStorage.removeItem(key);
       } catch (error) {
-        console.error(`Error restoring ${errorLabel}:`, error);
+        console.error(`Error clearing ${errorLabel}:`, error);
       }
     }
 
-    cachedRaw = undefined;
+    cachedRaw = null;
+    cachedValue = fallback;
     notify();
   };
 
@@ -173,8 +177,7 @@ export function createReactiveValueStore<T>({
     getSnapshot,
     getServerSnapshot: () => fallback,
     subscribe,
-    getRaw,
     write,
-    restoreRaw
+    clear
   };
 }

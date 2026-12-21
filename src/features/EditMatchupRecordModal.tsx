@@ -3,7 +3,7 @@ import { type SubmitEvent, useId, useState } from "react";
 import {
   type UpdateMatchupRecordInput,
   validateMatchupRecordDraft
-} from "@/stores/matchupRecordsStore";
+} from "@/stores/userPersistence";
 import type { PokemonOptionGroup } from "@/utils/deckArchetype";
 
 import { Button } from "../components/Button";

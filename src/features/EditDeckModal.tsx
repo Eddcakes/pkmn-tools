@@ -4,7 +4,7 @@ import {
   type SavedDeck,
   type UpdateSavedDeckInput,
   validateSavedDeckDraft
-} from "@/stores/savedDecksStore";
+} from "@/stores/userPersistence";
 
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
@@ -74,12 +74,7 @@ export function EditDeckModal({
     setError("");
 
     try {
-      const updatedDeck = await onUpdateDeck(deck.id, {
-        label: validation.data.label,
-        deckList: validation.data.deckList,
-        primaryPokemon: validation.data.primaryPokemon,
-        secondaryPokemon: validation.data.secondaryPokemon ?? null
-      });
+      const updatedDeck = await onUpdateDeck(deck.id, validation.data);
       if (updatedDeck) {
         onUpdated();
         onClose();
