@@ -134,23 +134,28 @@ describe("buildMatchupChart", () => {
     });
   });
 
-  it("assigns every WinRateTier threshold accurately", () => {
-    // 10 games per opponent to hit exact percentages:
-    // 10% (veryLow), 20% (low), 40% (belowAverage), 50% (average), 60% (aboveAverage), 70% (high), 80% (veryHigh)
-    const opponents: Array<[string, number]> = [
-      ["abra", 1],
-      ["bulbasaur", 2],
-      ["charmander", 4],
-      ["ditto", 5],
-      ["eevee", 6],
-      ["flareon", 7],
-      ["gengar", 8]
+  it("assigns every WinRateTier boundary accurately including 0.00 and half-step edges", () => {
+    // 100 games per opponent hits exact 2-decimal boundary values
+    const cases: Array<[string, number, number, string]> = [
+      ["abra", 0, 0, "veryLow"],
+      ["bulbasaur", 19, 0.19, "veryLow"],
+      ["charmander", 20, 0.2, "low"],
+      ["ditto", 34, 0.34, "low"],
+      ["eevee", 35, 0.35, "belowAverage"],
+      ["flareon", 44, 0.44, "belowAverage"],
+      ["gengar", 45, 0.45, "average"],
+      ["haunter", 54, 0.54, "average"],
+      ["ivysaur", 55, 0.55, "aboveAverage"],
+      ["jolteon", 64, 0.64, "aboveAverage"],
+      ["kadabra", 65, 0.65, "high"],
+      ["lapras", 79, 0.79, "high"],
+      ["mew", 80, 0.8, "veryHigh"]
     ];
 
     const records: MatchupRecord[] = [];
     let id = 1;
-    for (const [opp, wins] of opponents) {
-      for (let i = 0; i < 10; i++) {
+    for (const [opp, wins] of cases) {
+      for (let i = 0; i < 100; i++) {
         records.push(
           makeRecord(String(id++), "pikachu", opp, i < wins ? "win" : "loss")
         );
@@ -158,14 +163,12 @@ describe("buildMatchupChart", () => {
     }
 
     const chart = buildMatchupChart(records);
-    expect(chart.rows[0].cells.map((c) => [c.key, c.winRate, c.tier])).toEqual([
-      ["abra", 0.1, "veryLow"],
-      ["bulbasaur", 0.2, "low"],
-      ["charmander", 0.4, "belowAverage"],
-      ["ditto", 0.5, "average"],
-      ["eevee", 0.6, "aboveAverage"],
-      ["flareon", 0.7, "high"],
-      ["gengar", 0.8, "veryHigh"]
-    ]);
+    expect(chart.rows[0].cells.map((c) => [c.key, c.winRate, c.tier])).toEqual(
+      cases.map(([opp, , expectedRate, expectedTier]) => [
+        opp,
+        expectedRate,
+        expectedTier
+      ])
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
 import {
   buildMatchupChart,
   type MatchupRecord,
+  WIN_RATE_TIERS,
   type WinRateTier
 } from "@/utils/matchupRecords";
 
@@ -29,17 +30,6 @@ const WIN_RATE_COLORS: Record<WinRateTier, string> = {
   veryHigh: "bg-emerald-200",
   noData: "bg-gray-100"
 };
-
-const LEGEND_ITEMS: Array<{ label: string; tier: WinRateTier }> = [
-  { label: "< 20%", tier: "veryLow" },
-  { label: "20-35%", tier: "low" },
-  { label: "35-45%", tier: "belowAverage" },
-  { label: "45-55%", tier: "average" },
-  { label: "55-65%", tier: "aboveAverage" },
-  { label: "65-80%", tier: "high" },
-  { label: "≥ 80%", tier: "veryHigh" },
-  { label: "No Data", tier: "noData" }
-];
 
 const showCountsStore = createReactiveValueStore<boolean>({
   key: "matchup-chart-show-counts",
@@ -94,14 +84,20 @@ export function MatchupChart({
             <input
               type="checkbox"
               checked={showCounts}
-              onChange={(event) => showCountsStore.write(event.target.checked)}
+              onChange={(event) => {
+                try {
+                  showCountsStore.write(event.target.checked);
+                } catch {
+                  // Ignore storage write errors (already logged by reactiveStorage).
+                }
+              }}
               className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
             Show counts (W-L-T)
           </label>
         </div>
         <div className="flex flex-wrap gap-3 text-xs">
-          {LEGEND_ITEMS.map(({ label, tier }) => (
+          {WIN_RATE_TIERS.map(({ label, tier }) => (
             <div key={tier} className="flex items-center gap-1">
               <div
                 className={`w-4 h-4 ${WIN_RATE_COLORS[tier]} rounded border`}

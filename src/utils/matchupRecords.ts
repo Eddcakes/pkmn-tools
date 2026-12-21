@@ -40,6 +40,21 @@ export type WinRateTier =
   | "veryHigh"
   | "noData";
 
+export const WIN_RATE_TIERS: ReadonlyArray<{
+  tier: WinRateTier;
+  label: string;
+  minWinRate?: number;
+}> = [
+  { tier: "veryLow", label: "< 20%", minWinRate: 0 },
+  { tier: "low", label: "20-35%", minWinRate: 0.2 },
+  { tier: "belowAverage", label: "35-45%", minWinRate: 0.35 },
+  { tier: "average", label: "45-55%", minWinRate: 0.45 },
+  { tier: "aboveAverage", label: "55-65%", minWinRate: 0.55 },
+  { tier: "high", label: "65-80%", minWinRate: 0.65 },
+  { tier: "veryHigh", label: "≥ 80%", minWinRate: 0.8 },
+  { tier: "noData", label: "No Data" }
+];
+
 export interface MatchupCounts {
   wins: number;
   losses: number;
@@ -75,19 +90,24 @@ export interface MatchupChartModel {
 }
 
 interface ArchetypeMeta {
+  key: string;
   primary: string;
   secondary: string;
   label: string;
 }
 
 function getWinRateTier(winRate: number | null): WinRateTier {
-  if (winRate === null) return "noData";
-  if (winRate >= 0.8) return "veryHigh";
-  if (winRate >= 0.65) return "high";
-  if (winRate >= 0.55) return "aboveAverage";
-  if (winRate >= 0.45) return "average";
-  if (winRate >= 0.35) return "belowAverage";
-  if (winRate >= 0.2) return "low";
+  if (winRate === null) {
+    return "noData";
+  }
+
+  for (let i = WIN_RATE_TIERS.length - 1; i >= 0; i--) {
+    const { tier, minWinRate } = WIN_RATE_TIERS[i];
+    if (minWinRate !== undefined && winRate >= minWinRate) {
+      return tier;
+    }
+  }
+
   return "veryLow";
 }
 
@@ -102,6 +122,7 @@ function recordArchetypeMeta(
   }
 
   map.set(key, {
+    key,
     primary,
     secondary: secondary ?? "",
     label: formatDeckDisplayLabel(primary, secondary) || key
@@ -109,9 +130,8 @@ function recordArchetypeMeta(
 }
 
 export function buildMatchupChart(records: MatchupRecord[]): MatchupChartModel {
-  const userKeysSet = new Set<string>();
-  const opponentKeysSet = new Set<string>();
-  const archetypes = new Map<string, ArchetypeMeta>();
+  const userArchetypes = new Map<string, ArchetypeMeta>();
+  const opponentArchetypes = new Map<string, ArchetypeMeta>();
   const statsMatrix = new Map<string, Map<string, MatchupCounts>>();
 
   for (const record of records) {
@@ -126,10 +146,8 @@ export function buildMatchupChart(records: MatchupRecord[]): MatchupChartModel {
     const userKey = formatDeckArchetype(userPrimary, userSecondary);
     const oppKey = formatDeckArchetype(oppPrimary, oppSecondary);
 
-    userKeysSet.add(userKey);
-    opponentKeysSet.add(oppKey);
-    recordArchetypeMeta(archetypes, userKey, userPrimary, userSecondary);
-    recordArchetypeMeta(archetypes, oppKey, oppPrimary, oppSecondary);
+    recordArchetypeMeta(userArchetypes, userKey, userPrimary, userSecondary);
+    recordArchetypeMeta(opponentArchetypes, oppKey, oppPrimary, oppSecondary);
 
     let rowStats = statsMatrix.get(userKey);
     if (!rowStats) {
@@ -148,30 +166,29 @@ export function buildMatchupChart(records: MatchupRecord[]): MatchupChartModel {
     else if (record.result === "tie") cellStats.ties++;
   }
 
-  const userKeys = Array.from(userKeysSet).toSorted();
-  const opponentKeys = Array.from(opponentKeysSet).toSorted();
+  const sortedUsers = Array.from(userArchetypes.values()).toSorted((a, b) =>
+    a.key.localeCompare(b.key)
+  );
+  const sortedOpponents = Array.from(opponentArchetypes.values()).toSorted(
+    (a, b) => a.key.localeCompare(b.key)
+  );
 
-  const columns: MatchupChartColumn[] = opponentKeys.map((key) => {
-    const meta = archetypes.get(key)!;
-    return {
-      key,
-      label: meta.label,
-      deckFilter: {
-        userPrimary: "",
-        userSecondary: "",
-        opponentPrimary: meta.primary,
-        opponentSecondary: meta.secondary
-      }
-    };
-  });
+  const columns: MatchupChartColumn[] = sortedOpponents.map((opp) => ({
+    key: opp.key,
+    label: opp.label,
+    deckFilter: {
+      userPrimary: "",
+      userSecondary: "",
+      opponentPrimary: opp.primary,
+      opponentSecondary: opp.secondary
+    }
+  }));
 
-  const rows: MatchupChartRow[] = userKeys.map((userKey) => {
-    const userMeta = archetypes.get(userKey)!;
+  const rows: MatchupChartRow[] = sortedUsers.map((user) => {
     const totals: MatchupCounts = { wins: 0, losses: 0, ties: 0 };
 
-    const cells: MatchupChartCell[] = opponentKeys.map((oppKey) => {
-      const oppMeta = archetypes.get(oppKey)!;
-      const stats = statsMatrix.get(userKey)?.get(oppKey);
+    const cells: MatchupChartCell[] = sortedOpponents.map((opp) => {
+      const stats = statsMatrix.get(user.key)?.get(opp.key);
       const counts: MatchupCounts = stats
         ? { wins: stats.wins, losses: stats.losses, ties: stats.ties }
         : { wins: 0, losses: 0, ties: 0 };
@@ -186,26 +203,26 @@ export function buildMatchupChart(records: MatchupRecord[]): MatchupChartModel {
       }
 
       return {
-        key: oppKey,
-        opponentLabel: oppMeta.label,
+        key: opp.key,
+        opponentLabel: opp.label,
         winRate,
         tier: getWinRateTier(winRate),
         counts,
         deckFilter: {
-          userPrimary: userMeta.primary,
-          userSecondary: userMeta.secondary,
-          opponentPrimary: oppMeta.primary,
-          opponentSecondary: oppMeta.secondary
+          userPrimary: user.primary,
+          userSecondary: user.secondary,
+          opponentPrimary: opp.primary,
+          opponentSecondary: opp.secondary
         }
       };
     });
 
     return {
-      key: userKey,
-      label: userMeta.label,
+      key: user.key,
+      label: user.label,
       deckFilter: {
-        userPrimary: userMeta.primary,
-        userSecondary: userMeta.secondary,
+        userPrimary: user.primary,
+        userSecondary: user.secondary,
         opponentPrimary: "",
         opponentSecondary: ""
       },
