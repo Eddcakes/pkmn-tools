@@ -103,8 +103,12 @@ export function createReactiveValueStore<T>({
   };
 
   const write = (value: T): void => {
-    const activeStorage = resolveStorage();
     const serialized = serialize(value);
+    if (serialized === cachedRaw) {
+      return;
+    }
+
+    const activeStorage = resolveStorage();
 
     if (activeStorage) {
       try {
@@ -123,6 +127,10 @@ export function createReactiveValueStore<T>({
   };
 
   const clear = (): void => {
+    if (cachedRaw === null) {
+      return;
+    }
+
     const activeStorage = resolveStorage();
 
     if (activeStorage) {

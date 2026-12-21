@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createMemoryStorage } from "@/stores/reactiveStorage";
 import {
+  CLOUD_CACHE_DECKS_KEY,
+  CLOUD_CACHE_RECORDS_KEY,
+  CLOUD_CACHE_SETTINGS_KEY,
   createUserPersistence,
   DEFAULT_MATCHUP_SETTINGS,
   type GuestSyncPayload,
@@ -110,15 +113,24 @@ describe("userPersistence", () => {
       const created = persistence.records.buildCreate({
         userPrimaryPokemon: "Charizard",
         opponentPrimaryPokemon: "Dragapult",
-        result: "win"
+        format: "H-on",
+        latestSet: "PBL",
+        result: "win",
+        notes: "initial"
       });
       const updated = persistence.records.buildUpdate(created, {
-        result: "loss",
+        userPrimaryPokemon: undefined,
+        opponentPrimaryPokemon: "not-a-pokemon",
+        result: undefined,
         notes: "prized energy"
       });
 
       expect(created.id).toBe("cloud-1");
-      expect(updated.result).toBe("loss");
+      expect(updated.userPrimaryPokemon).toBe("charizard");
+      expect(updated.opponentPrimaryPokemon).toBe("dragapult");
+      expect(updated.format).toBe("H-on");
+      expect(updated.latestSet).toBe("PBL");
+      expect(updated.result).toBe("win");
       expect(updated.notes).toBe("prized energy");
       expect(storage.getItem(MATCHUP_RECORDS_STORAGE_KEY)).toBeNull();
       expect(persistence.records.getSnapshot()).toEqual([]);
@@ -298,6 +310,40 @@ describe("userPersistence", () => {
       expect(persistence.decks.getSnapshot().map((d) => d.id)).toEqual([
         second.id
       ]);
+    });
+
+    it("builds signed-in deck payloads without mutating guest storage", () => {
+      const storage = createMemoryStorage();
+      const persistence = createUserPersistence({
+        storage,
+        now: () => "2026-09-01T12:00:00.000Z",
+        generateId: () => "cloud-deck-1"
+      });
+
+      const created = persistence.decks.buildCreate({
+        label: "  Bolt  ",
+        deckList: "  4 Raging Bolt TEF 123  ",
+        primaryPokemon: "Raging Bolt",
+        secondaryPokemon: "Ogerpon"
+      });
+      const updated = persistence.decks.buildUpdate(created, {
+        label: "Pure Bolt",
+        deckList: "4 Raging Bolt TEF 123",
+        primaryPokemon: "not-a-pokemon",
+        secondaryPokemon: undefined
+      });
+
+      expect(created.id).toBe("cloud-deck-1");
+      expect(updated).toEqual({
+        id: "cloud-deck-1",
+        label: "Pure Bolt",
+        deckList: "4 Raging Bolt TEF 123",
+        primaryPokemon: "raging-bolt",
+        createdAt: "2026-09-01T12:00:00.000Z",
+        updatedAt: "2026-09-01T12:00:00.000Z"
+      });
+      expect(storage.getItem(SAVED_DECKS_STORAGE_KEY)).toBeNull();
+      expect(persistence.decks.getSnapshot()).toEqual([]);
     });
 
     it("normalizes and validates saved deck drafts", () => {
@@ -508,6 +554,55 @@ describe("userPersistence", () => {
       expect(persistence.hasGuestData()).toBe(true);
       expect(persistence.records.getSnapshot()).toHaveLength(1);
       expect(storage.getItem(MATCHUP_RECORDS_STORAGE_KEY)).not.toBeNull();
+    });
+
+    it("keeps signed-in read cache isolated from guest sync and clears it independently", async () => {
+      const storage = createMemoryStorage();
+      const persistence = createUserPersistence({ storage });
+      const syncRemote = vi.fn().mockResolvedValue({});
+
+      expect(persistence.records.cloudCache.getSnapshot()).toBeNull();
+      expect(persistence.decks.cloudCache.getSnapshot()).toBeNull();
+      expect(persistence.settings.cloudCache.getSnapshot()).toBeNull();
+
+      persistence.records.cloudCache.write([
+        {
+          id: "cloud-1",
+          userPrimaryPokemon: "dragapult",
+          opponentPrimaryPokemon: "charizard",
+          result: "win",
+          createdAt: "2026-09-01T00:00:00.000Z",
+          updatedAt: "2026-09-01T00:00:00.000Z"
+        }
+      ]);
+      persistence.decks.cloudCache.write([
+        {
+          id: "cloud-deck-1",
+          label: "Pult",
+          deckList: "4 Dreepy TWM 128",
+          primaryPokemon: "dragapult",
+          createdAt: "2026-09-01T00:00:00.000Z",
+          updatedAt: "2026-09-01T00:00:00.000Z"
+        }
+      ]);
+      persistence.settings.cloudCache.write({
+        ...DEFAULT_MATCHUP_SETTINGS,
+        defaultSet: "PBL"
+      });
+
+      // Cloud read cache must never be treated as guest data or uploaded on login
+      expect(persistence.hasGuestData()).toBe(false);
+      expect(await persistence.syncGuestData(syncRemote)).toBe(false);
+      expect(syncRemote).not.toHaveBeenCalled();
+
+      // Clearing cloud cache removes all three cache keys without affecting guest data
+      persistence.clearCloudCache();
+      expect(persistence.records.cloudCache.getSnapshot()).toBeNull();
+      expect(persistence.decks.cloudCache.getSnapshot()).toBeNull();
+      expect(persistence.settings.cloudCache.getSnapshot()).toBeNull();
+      expect(storage.getItem(CLOUD_CACHE_RECORDS_KEY)).toBeNull();
+      expect(storage.getItem(CLOUD_CACHE_DECKS_KEY)).toBeNull();
+      expect(storage.getItem(CLOUD_CACHE_SETTINGS_KEY)).toBeNull();
     });
   });
 });

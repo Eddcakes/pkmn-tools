@@ -4,21 +4,14 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import {
+  type CollectionSlice,
   DEFAULT_MATCHUP_SETTINGS,
-  type GuestCollection,
-  type MatchupRecord,
   type MatchupSettings,
-  normalizeMatchupRecords,
   normalizeMatchupSettings,
-  normalizeSavedDecks,
-  type SavedDeck,
   userPersistence
 } from "@/stores/userPersistence";
 
 import { api } from "../../convex/_generated/api";
-
-const EMPTY_RECORDS: MatchupRecord[] = [];
-const EMPTY_DECKS: SavedDeck[] = [];
 
 function useDualSourceCollection<
   TItem extends { id: string },
@@ -28,39 +21,56 @@ function useDualSourceCollection<
   isAuthenticated,
   isAuthLoading,
   convexItems,
-  emptyItems,
-  normalizeList,
-  guest,
+  slice,
   upsertRemote,
   removeRemote
 }: {
   isAuthenticated: boolean;
   isAuthLoading: boolean;
   convexItems: unknown;
-  emptyItems: TItem[];
-  normalizeList: (raw: unknown) => TItem[];
-  guest: GuestCollection<TItem, TCreate, TUpdate>;
+  slice: CollectionSlice<TItem, TCreate, TUpdate>;
   upsertRemote: (item: TItem) => Promise<unknown>;
   removeRemote: (args: { id: string }) => Promise<unknown>;
 }) {
   const guestItems = useSyncExternalStore(
-    guest.subscribe,
-    guest.getSnapshot,
-    guest.getServerSnapshot
+    slice.subscribe,
+    slice.getSnapshot,
+    slice.getServerSnapshot
+  );
+  const cachedCloudItems = useSyncExternalStore(
+    slice.cloudCache.subscribe,
+    slice.cloudCache.getSnapshot,
+    slice.cloudCache.getServerSnapshot
   );
 
+  const normalizedConvexItems =
+    isAuthenticated && convexItems !== undefined
+      ? slice.normalizeList(convexItems)
+      : null;
+
+  useEffect(() => {
+    if (normalizedConvexItems !== null) {
+      slice.cloudCache.write(normalizedConvexItems);
+    }
+  }, [normalizedConvexItems, slice.cloudCache]);
+
   const items = isAuthenticated
-    ? convexItems !== undefined
-      ? normalizeList(convexItems)
-      : emptyItems
-    : guestItems;
+    ? (normalizedConvexItems ?? cachedCloudItems ?? slice.empty)
+    : isAuthLoading && cachedCloudItems !== null
+      ? cachedCloudItems
+      : guestItems;
+
+  const isLoading =
+    isAuthenticated &&
+    normalizedConvexItems === null &&
+    cachedCloudItems === null;
 
   const create = async (input: TCreate): Promise<TItem> => {
     if (!isAuthenticated) {
-      return guest.create(input);
+      return slice.create(input);
     }
 
-    const item = guest.buildCreate(input);
+    const item = slice.buildCreate(input);
     await upsertRemote(item);
     return item;
   };
@@ -70,7 +80,7 @@ function useDualSourceCollection<
     updates: TUpdate
   ): Promise<TItem | null> => {
     if (!isAuthenticated) {
-      return guest.update(id, updates);
+      return slice.update(id, updates);
     }
 
     const existing = items.find((item) => item.id === id);
@@ -78,27 +88,21 @@ function useDualSourceCollection<
       return null;
     }
 
-    const updated = guest.buildUpdate(existing, updates);
+    const updated = slice.buildUpdate(existing, updates);
     await upsertRemote(updated);
     return updated;
   };
 
   const remove = async (id: string): Promise<boolean> => {
     if (!isAuthenticated) {
-      return guest.remove(id);
+      return slice.remove(id);
     }
 
     await removeRemote({ id });
     return true;
   };
 
-  return {
-    items,
-    create,
-    update,
-    remove,
-    isLoading: isAuthLoading || (isAuthenticated && convexItems === undefined)
-  };
+  return { items, create, update, remove, isLoading };
 }
 
 export function useMatchupRecords() {
@@ -114,9 +118,7 @@ export function useMatchupRecords() {
     isAuthenticated,
     isAuthLoading,
     convexItems: convexRecords,
-    emptyItems: EMPTY_RECORDS,
-    normalizeList: normalizeMatchupRecords,
-    guest: userPersistence.records,
+    slice: userPersistence.records,
     upsertRemote: convexUpsert,
     removeRemote: convexRemove
   });
@@ -143,9 +145,7 @@ export function useSavedDecks() {
     isAuthenticated,
     isAuthLoading,
     convexItems: convexDecks,
-    emptyItems: EMPTY_DECKS,
-    normalizeList: normalizeSavedDecks,
-    guest: userPersistence.decks,
+    slice: userPersistence.decks,
     upsertRemote: convexUpsert,
     removeRemote: convexRemove
   });
@@ -172,12 +172,37 @@ export function useMatchupSettings() {
     userPersistence.settings.getSnapshot,
     userPersistence.settings.getServerSnapshot
   );
+  const cachedCloudSettings = useSyncExternalStore(
+    userPersistence.settings.cloudCache.subscribe,
+    userPersistence.settings.cloudCache.getSnapshot,
+    userPersistence.settings.cloudCache.getServerSnapshot
+  );
+
+  const normalizedConvexSettings =
+    isAuthenticated && convexSettings !== undefined
+      ? convexSettings
+        ? normalizeMatchupSettings(convexSettings)
+        : DEFAULT_MATCHUP_SETTINGS
+      : null;
+
+  useEffect(() => {
+    if (normalizedConvexSettings !== null) {
+      userPersistence.settings.cloudCache.write(normalizedConvexSettings);
+    }
+  }, [normalizedConvexSettings]);
 
   const settings: MatchupSettings = isAuthenticated
-    ? convexSettings
-      ? normalizeMatchupSettings(convexSettings)
-      : DEFAULT_MATCHUP_SETTINGS
-    : guestSettings;
+    ? (normalizedConvexSettings ??
+      cachedCloudSettings ??
+      DEFAULT_MATCHUP_SETTINGS)
+    : isAuthLoading && cachedCloudSettings !== null
+      ? cachedCloudSettings
+      : guestSettings;
+
+  const isLoading =
+    isAuthenticated &&
+    normalizedConvexSettings === null &&
+    cachedCloudSettings === null;
 
   const saveSettings = async (nextSettings: MatchupSettings): Promise<void> => {
     if (!isAuthenticated) {
@@ -188,22 +213,22 @@ export function useMatchupSettings() {
     await convexUpsert(normalizeMatchupSettings(nextSettings));
   };
 
-  return {
-    settings,
-    saveSettings,
-    isLoading:
-      isAuthLoading || (isAuthenticated && convexSettings === undefined)
-  };
+  return { settings, saveSettings, isLoading };
 }
 
 export function useSyncOnLogin() {
-  const { isAuthenticated } = useConvexAuth();
+  const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
   const hasSynced = useRef(false);
   const syncMutation = useMutation(api.syncLocalData.syncOnLogin);
 
   useEffect(() => {
+    if (isAuthLoading) {
+      return;
+    }
+
     if (!isAuthenticated) {
       hasSynced.current = false;
+      userPersistence.clearCloudCache();
       return;
     }
 
@@ -219,5 +244,5 @@ export function useSyncOnLogin() {
         console.error("Sync on login failed:", error);
         hasSynced.current = false;
       });
-  }, [isAuthenticated, syncMutation]);
+  }, [isAuthenticated, isAuthLoading, syncMutation]);
 }

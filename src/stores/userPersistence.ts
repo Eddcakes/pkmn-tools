@@ -12,9 +12,13 @@ export const MATCHUP_RECORDS_STORAGE_KEY = "pokemon-matchup-records";
 export const SAVED_DECKS_STORAGE_KEY = "pokemon-saved-decks";
 export const MATCHUP_SETTINGS_STORAGE_KEY = "pokemon-matchup-settings";
 
+export const CLOUD_CACHE_RECORDS_KEY = "pokemon-cloud-cache-records";
+export const CLOUD_CACHE_DECKS_KEY = "pokemon-cloud-cache-decks";
+export const CLOUD_CACHE_SETTINGS_KEY = "pokemon-cloud-cache-settings";
+
 const MAX_RECENT_POKEMON = 5;
-const EMPTY_RECORDS: MatchupRecord[] = [];
-const EMPTY_SAVED_DECKS: SavedDeck[] = [];
+export const EMPTY_RECORDS: MatchupRecord[] = [];
+export const EMPTY_SAVED_DECKS: SavedDeck[] = [];
 
 export interface CreateMatchupRecordInput {
   result: MatchupResult;
@@ -130,6 +134,14 @@ function isValidResult(value: unknown): value is MatchupResult {
 
 function compareIsoDesc(a: string, b: string): number {
   return new Date(b).getTime() - new Date(a).getTime();
+}
+
+function compareRecordsNewest(a: MatchupRecord, b: MatchupRecord): number {
+  return compareIsoDesc(a.createdAt, b.createdAt);
+}
+
+function compareDecksNewest(a: SavedDeck, b: SavedDeck): number {
+  return compareIsoDesc(a.updatedAt, b.updatedAt);
 }
 
 function normalizeSortedList<T>(
@@ -288,7 +300,7 @@ export function normalizeMatchupRecords(raw: unknown): MatchupRecord[] {
   return normalizeSortedList(
     raw,
     normalizeMatchupRecord,
-    (a, b) => compareIsoDesc(a.createdAt, b.createdAt),
+    compareRecordsNewest,
     EMPTY_RECORDS
   );
 }
@@ -327,7 +339,7 @@ export function normalizeSavedDecks(raw: unknown): SavedDeck[] {
   return normalizeSortedList(
     raw,
     normalizeSavedDeck,
-    (a, b) => compareIsoDesc(a.updatedAt, b.updatedAt),
+    compareDecksNewest,
     EMPTY_SAVED_DECKS
   );
 }
@@ -418,35 +430,24 @@ function isDefaultSettings(settings: MatchupSettings): boolean {
   );
 }
 
-function buildMatchupRecord(raw: MatchupRecord): MatchupRecord {
-  return (
-    normalizeMatchupRecord(raw) ?? {
-      id: raw.id,
-      userPrimaryPokemon: "",
-      opponentPrimaryPokemon: "",
-      result: raw.result,
-      createdAt: raw.createdAt,
-      updatedAt: raw.updatedAt
-    }
-  );
-}
-
-function createGuestCollection<TItem extends { id: string }, TCreate, TUpdate>({
+function createCollectionSlice<TItem extends { id: string }, TCreate, TUpdate>({
   key,
+  cloudCacheKey,
   storage,
   fallback,
   errorLabel,
   normalizeList,
-  sort,
+  compare,
   buildCreate,
   buildUpdate
 }: {
   key: string;
+  cloudCacheKey: string;
   storage?: KeyValueStorage | null;
   fallback: TItem[];
   errorLabel: string;
   normalizeList: (raw: unknown) => TItem[];
-  sort: (items: TItem[]) => TItem[];
+  compare: (a: TItem, b: TItem) => number;
   buildCreate: (input: TCreate) => TItem;
   buildUpdate: (existing: TItem, updates: TUpdate) => TItem;
 }) {
@@ -458,16 +459,27 @@ function createGuestCollection<TItem extends { id: string }, TCreate, TUpdate>({
     errorLabel
   });
 
+  const cloudCache = createReactiveValueStore<TItem[] | null>({
+    key: cloudCacheKey,
+    storage,
+    fallback: null,
+    parse: (raw) => normalizeList(JSON.parse(raw)),
+    errorLabel: `${errorLabel} cloud cache`
+  });
+
   return {
     getSnapshot: valueStore.getSnapshot,
     getServerSnapshot: valueStore.getServerSnapshot,
     subscribe: valueStore.subscribe,
     clear: valueStore.clear,
+    cloudCache,
+    empty: fallback,
+    normalizeList,
     buildCreate,
     buildUpdate,
     create: (input: TCreate): TItem => {
       const item = buildCreate(input);
-      valueStore.write(sort([...valueStore.getSnapshot(), item]));
+      valueStore.write([...valueStore.getSnapshot(), item].toSorted(compare));
       return item;
     },
     update: (id: string, updates: TUpdate): TItem | null => {
@@ -479,7 +491,9 @@ function createGuestCollection<TItem extends { id: string }, TCreate, TUpdate>({
 
       const updated = buildUpdate(current[index], updates);
       valueStore.write(
-        sort(current.map((item, i) => (i === index ? updated : item)))
+        current
+          .map((item, i) => (i === index ? updated : item))
+          .toSorted(compare)
       );
       return updated;
     },
@@ -496,59 +510,121 @@ function createGuestCollection<TItem extends { id: string }, TCreate, TUpdate>({
   };
 }
 
-export type GuestCollection<
+export type CollectionSlice<
   TItem extends { id: string },
   TCreate,
   TUpdate
-> = ReturnType<typeof createGuestCollection<TItem, TCreate, TUpdate>>;
+> = ReturnType<typeof createCollectionSlice<TItem, TCreate, TUpdate>>;
 
 export function createUserPersistence(options: UserPersistenceOptions = {}) {
   const now = options.now ?? (() => new Date().toISOString());
   const generateId = options.generateId ?? defaultGenerateId;
 
-  const records = createGuestCollection<
+  const records = createCollectionSlice<
     MatchupRecord,
     CreateMatchupRecordInput,
     UpdateMatchupRecordInput
   >({
     key: MATCHUP_RECORDS_STORAGE_KEY,
+    cloudCacheKey: CLOUD_CACHE_RECORDS_KEY,
     storage: options.storage,
     fallback: EMPTY_RECORDS,
     errorLabel: "matchup records",
     normalizeList: normalizeMatchupRecords,
-    sort: (items) =>
-      items.toSorted((a, b) => compareIsoDesc(a.createdAt, b.createdAt)),
+    compare: compareRecordsNewest,
     buildCreate: (input) => {
       const timestamp = now();
-      return buildMatchupRecord({
-        ...input,
+      const userSecondary = normalizePokemonSlug(input.userSecondaryPokemon);
+      const opponentSecondary = normalizePokemonSlug(
+        input.opponentSecondaryPokemon
+      );
+      const format = normalizeOptionalString(input.format);
+      const latestSet = normalizeOptionalString(input.latestSet);
+      const notes = normalizeOptionalString(input.notes);
+
+      return {
         id: generateId(),
+        userPrimaryPokemon:
+          normalizePokemonSlug(input.userPrimaryPokemon) ?? "",
+        ...(userSecondary ? { userSecondaryPokemon: userSecondary } : {}),
+        opponentPrimaryPokemon:
+          normalizePokemonSlug(input.opponentPrimaryPokemon) ?? "",
+        ...(opponentSecondary
+          ? { opponentSecondaryPokemon: opponentSecondary }
+          : {}),
+        ...(format ? { format } : {}),
+        ...(latestSet ? { latestSet } : {}),
+        result: input.result,
+        ...(notes ? { notes } : {}),
         createdAt: timestamp,
         updatedAt: timestamp
-      });
+      };
     },
-    buildUpdate: (existing, updates) =>
-      buildMatchupRecord({
-        ...existing,
-        ...updates,
+    buildUpdate: (existing, updates) => {
+      const userPrimaryPokemon =
+        updates.userPrimaryPokemon !== undefined
+          ? (normalizePokemonSlug(updates.userPrimaryPokemon) ??
+            existing.userPrimaryPokemon)
+          : existing.userPrimaryPokemon;
+      const opponentPrimaryPokemon =
+        updates.opponentPrimaryPokemon !== undefined
+          ? (normalizePokemonSlug(updates.opponentPrimaryPokemon) ??
+            existing.opponentPrimaryPokemon)
+          : existing.opponentPrimaryPokemon;
+      const userSecondary =
+        "userSecondaryPokemon" in updates
+          ? normalizePokemonSlug(updates.userSecondaryPokemon)
+          : existing.userSecondaryPokemon;
+      const opponentSecondary =
+        "opponentSecondaryPokemon" in updates
+          ? normalizePokemonSlug(updates.opponentSecondaryPokemon)
+          : existing.opponentSecondaryPokemon;
+      const format =
+        "format" in updates
+          ? normalizeOptionalString(updates.format)
+          : existing.format;
+      const latestSet =
+        "latestSet" in updates
+          ? normalizeOptionalString(updates.latestSet)
+          : existing.latestSet;
+      const notes =
+        "notes" in updates
+          ? normalizeOptionalString(updates.notes)
+          : existing.notes;
+      const result = isValidResult(updates.result)
+        ? updates.result
+        : existing.result;
+
+      return {
         id: existing.id,
+        userPrimaryPokemon,
+        ...(userSecondary ? { userSecondaryPokemon: userSecondary } : {}),
+        opponentPrimaryPokemon,
+        ...(opponentSecondary
+          ? { opponentSecondaryPokemon: opponentSecondary }
+          : {}),
+        ...(format ? { format } : {}),
+        ...(latestSet ? { latestSet } : {}),
+        result,
+        ...(notes ? { notes } : {}),
         createdAt: existing.createdAt,
         updatedAt: now()
-      })
+      };
+    }
   });
 
-  const decks = createGuestCollection<
+  const decks = createCollectionSlice<
     SavedDeck,
     CreateSavedDeckInput,
     UpdateSavedDeckInput
   >({
     key: SAVED_DECKS_STORAGE_KEY,
+    cloudCacheKey: CLOUD_CACHE_DECKS_KEY,
     storage: options.storage,
     fallback: EMPTY_SAVED_DECKS,
     errorLabel: "saved decks",
     normalizeList: normalizeSavedDecks,
-    sort: (items) =>
-      items.toSorted((a, b) => compareIsoDesc(a.updatedAt, b.updatedAt)),
+    compare: compareDecksNewest,
     buildCreate: (input) => {
       const timestamp = now();
       const secondaryPokemon = normalizePokemonSlug(input.secondaryPokemon);
@@ -593,11 +669,20 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
     errorLabel: "matchup settings"
   });
 
+  const settingsCloudCache = createReactiveValueStore<MatchupSettings | null>({
+    key: CLOUD_CACHE_SETTINGS_KEY,
+    storage: options.storage,
+    fallback: null,
+    parse: (raw) => normalizeMatchupSettings(JSON.parse(raw)),
+    errorLabel: "matchup settings cloud cache"
+  });
+
   const settings = {
     getSnapshot: settingsStore.getSnapshot,
     getServerSnapshot: settingsStore.getServerSnapshot,
     subscribe: settingsStore.subscribe,
     clear: settingsStore.clear,
+    cloudCache: settingsCloudCache,
     save: (nextSettings: MatchupSettings): MatchupSettings => {
       const normalized = normalizeMatchupSettings(nextSettings);
       settingsStore.write(normalized);
@@ -614,6 +699,12 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
     records.clear();
     decks.clear();
     settings.clear();
+  };
+
+  const clearCloudCache = (): void => {
+    records.cloudCache.clear();
+    decks.cloudCache.clear();
+    settings.cloudCache.clear();
   };
 
   const syncGuestData = async (
@@ -639,6 +730,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
     settings,
     hasGuestData,
     clearGuestData,
+    clearCloudCache,
     syncGuestData
   };
 }

@@ -18,7 +18,7 @@ export function LoadDeckModal({
   onClose,
   onLoadDeck
 }: LoadDeckModalProps) {
-  const { decks: savedDecks } = useSavedDecks();
+  const { decks: savedDecks, isLoading } = useSavedDecks();
 
   return (
     <Modal
@@ -27,7 +27,9 @@ export function LoadDeckModal({
       title="Load Saved Deck"
       maxWidth="lg"
     >
-      {savedDecks.length === 0 ? (
+      {isLoading ? (
+        <p className="text-gray-500 text-center py-8">Loading saved decks...</p>
+      ) : savedDecks.length === 0 ? (
         <p className="text-gray-500 text-center py-8">No saved decks found.</p>
       ) : (
         <div className="space-y-3">
