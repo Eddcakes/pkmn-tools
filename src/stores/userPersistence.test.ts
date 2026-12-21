@@ -603,6 +603,24 @@ describe("userPersistence", () => {
       expect(storage.getItem(CLOUD_CACHE_RECORDS_KEY)).toBeNull();
       expect(storage.getItem(CLOUD_CACHE_DECKS_KEY)).toBeNull();
       expect(storage.getItem(CLOUD_CACHE_SETTINGS_KEY)).toBeNull();
+
+      // Even if another tab writes directly to storage after a prior clear(), clearCloudCache still removes it
+      storage.setItem(
+        CLOUD_CACHE_RECORDS_KEY,
+        JSON.stringify([
+          {
+            id: "tab-2",
+            userPrimaryPokemon: "pikachu",
+            opponentPrimaryPokemon: "charizard",
+            result: "win",
+            createdAt: "2026-09-02T00:00:00.000Z",
+            updatedAt: "2026-09-02T00:00:00.000Z"
+          }
+        ])
+      );
+      persistence.clearCloudCache();
+      expect(storage.getItem(CLOUD_CACHE_RECORDS_KEY)).toBeNull();
+      expect(persistence.records.cloudCache.getSnapshot()).toBeNull();
     });
   });
 });

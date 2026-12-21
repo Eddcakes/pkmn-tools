@@ -104,7 +104,7 @@ export function createReactiveValueStore<T>({
 
   const write = (value: T): void => {
     const serialized = serialize(value);
-    if (serialized === cachedRaw) {
+    if (cachedRaw === serialized && readRaw() === serialized) {
       return;
     }
 
@@ -127,7 +127,7 @@ export function createReactiveValueStore<T>({
   };
 
   const clear = (): void => {
-    if (cachedRaw === null) {
+    if (cachedRaw === null && readRaw() === null) {
       return;
     }
 

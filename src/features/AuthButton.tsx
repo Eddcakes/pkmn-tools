@@ -23,9 +23,12 @@ export function AuthButton() {
     return (
       <Button
         variant="secondary"
-        onClick={() => {
-          userPersistence.clearCloudCache();
-          void signOut();
+        onClick={async () => {
+          try {
+            await signOut();
+          } finally {
+            userPersistence.clearCloudCache();
+          }
         }}
       >
         Sign out
