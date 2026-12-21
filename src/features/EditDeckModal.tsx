@@ -1,5 +1,4 @@
-import type { FormEvent } from "react";
-import { useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import type { SavedDeck, UpdateSavedDeckInput } from "@/stores/savedDecksStore";
 import { validateSavedDeckDraft } from "@/utils/matchupDeck";
@@ -27,6 +26,7 @@ export function EditDeckModal({
   deck,
   onUpdateDeck
 }: EditDeckModalProps) {
+  const formId = useId();
   const [label, setLabel] = useState(() => deck?.label ?? "");
   const [primaryPokemon, setPrimaryPokemon] = useState(
     () => deck?.primaryPokemon ?? ""
@@ -51,7 +51,7 @@ export function EditDeckModal({
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!deck) return;
 
@@ -106,7 +106,7 @@ export function EditDeckModal({
       title="Edit Deck"
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-md">
             <p className="text-red-800 text-sm">{error}</p>
@@ -207,7 +207,7 @@ Energy: 12
         </Button>
         <Button
           type="submit"
-          onClick={handleSubmit}
+          form={formId}
           disabled={isSubmitting || !label.trim() || !deckList.trim()}
         >
           {isSubmitting ? "Updating..." : "Update Deck"}

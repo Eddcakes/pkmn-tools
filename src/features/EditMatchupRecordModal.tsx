@@ -1,5 +1,4 @@
-import type { FormEvent } from "react";
-import { useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import type { UpdateMatchupRecordInput } from "@/stores/matchupRecordsStore";
 import {
@@ -54,6 +53,7 @@ export function EditMatchupRecordModal({
   onUpdateRecord,
   onDeleteRecord
 }: EditMatchupRecordModalProps) {
+  const formId = useId();
   const [userPrimaryPokemon, setUserPrimaryPokemon] = useState(
     () => record?.userPrimaryPokemon ?? ""
   );
@@ -102,7 +102,7 @@ export function EditMatchupRecordModal({
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!record) return;
 
@@ -184,7 +184,7 @@ export function EditMatchupRecordModal({
       title="Edit Matchup Record"
       maxWidth="md"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-md">
             <p className="text-red-800 text-sm">{error}</p>
@@ -336,7 +336,7 @@ export function EditMatchupRecordModal({
           </Button>
           <Button
             type="submit"
-            onClick={handleSubmit}
+            form={formId}
             disabled={
               isSubmitting ||
               isDeleting ||

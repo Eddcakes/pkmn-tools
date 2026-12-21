@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { useState } from "react";
 
 import { Alert } from "@/components/Alert";
@@ -85,7 +85,7 @@ export function AddMatchupRecordForm({
       ? (settings.defaultSet ?? "")
       : latestSetOverrideValue;
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const validation = validateMatchupRecordDraft({
