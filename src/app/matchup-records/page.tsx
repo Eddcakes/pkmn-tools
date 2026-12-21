@@ -21,10 +21,7 @@ import {
   type MatchupDeckFilters,
   type MatchupPokemonGroups
 } from "@/utils/matchupRecordFilters";
-import {
-  getMatchupChartData,
-  type MatchupRecord
-} from "@/utils/matchupRecords";
+import type { MatchupRecord } from "@/utils/matchupRecords";
 
 function MatchupRecordsPageContent() {
   const {
@@ -104,11 +101,6 @@ function MatchupRecordsPageContent() {
   const filteredRecords = useMemo(
     () => filterMatchupRecords(records, filters),
     [records, filters]
-  );
-
-  const chartData = useMemo(
-    () => getMatchupChartData(filteredRecords),
-    [filteredRecords]
   );
 
   const handleRecordSaved = () => {
@@ -221,7 +213,7 @@ function MatchupRecordsPageContent() {
       {filteredRecords.length > 0 && (
         <div className="mt-8">
           <MatchupChart
-            data={chartData}
+            records={filteredRecords}
             activeDeckFilters={filters}
             onToggleCell={handleToggleChartCell}
           />
