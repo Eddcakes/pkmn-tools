@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Alert, Card, Link } from "@/components";
 import type { SavedDeck } from "@/stores/userPersistence";
+import { buildDeckComparison } from "@/utils/deckComparison";
 
 import { Button } from "../../components/Button";
 import { PkmnSelector } from "../../components/PkmnSelector";
@@ -21,131 +22,6 @@ interface DeckEntry {
   secondaryPokemon: string;
 }
 
-interface ParsedCard {
-  name: string;
-  setCode: string;
-  number: string;
-  count: number;
-  category: string;
-}
-
-// Define valid category names
-const VALID_CATEGORIES = ["Pokémon", "Trainer", "Energy"];
-
-function parseDeckList(deckListText: string): ParsedCard[] {
-  const lines = deckListText.split("\n");
-  const cards: ParsedCard[] = [];
-  let currentSection = "";
-  let pendingLine = "";
-
-  for (let i = 0; i < lines.length; i++) {
-    const trimmedLine = lines[i].trim();
-
-    // Skip empty lines
-    if (!trimmedLine) {
-      pendingLine = "";
-      continue;
-    }
-
-    // Combine with pending line if exists
-    const fullLine = pendingLine
-      ? `${pendingLine} ${trimmedLine}`
-      : trimmedLine;
-
-    // Check for section headers - handle both "Pokémon:" and "Pokémon: 16" formats
-    // Only treat as section header if it matches a known category
-    if (fullLine.includes(":")) {
-      const sectionName = fullLine.split(":")[0].trim();
-      let isValidSection = false;
-
-      // Normalize section names
-      if (
-        sectionName.toLowerCase().includes("pokémon") ||
-        sectionName.toLowerCase().includes("pokemon")
-      ) {
-        currentSection = "Pokémon";
-        isValidSection = true;
-      } else if (sectionName.toLowerCase().includes("trainer")) {
-        currentSection = "Trainer";
-        isValidSection = true;
-      } else if (sectionName.toLowerCase().includes("energy")) {
-        currentSection = "Energy";
-        isValidSection = true;
-      }
-
-      if (isValidSection) {
-        pendingLine = "";
-        continue;
-      }
-    }
-
-    // Parse format: "4 Munkidori TWM 95"
-    const match = fullLine.match(/^(\d+)\s+(.+?)\s+([A-Z]+)\s+(\d+)$/);
-    if (match) {
-      const [, countStr, name, setCode, number] = match;
-      cards.push({
-        name: name.trim(),
-        setCode,
-        number,
-        count: parseInt(countStr, 10),
-        category: currentSection
-      });
-      pendingLine = ""; // Clear pending line after successful parse
-    } else {
-      // Line doesn't match pattern, save it as pending for next iteration
-      pendingLine = fullLine;
-    }
-  }
-
-  return cards;
-}
-
-interface ComparisonCard {
-  cardId: string;
-  displayName: string;
-  category: string;
-  counts: Record<string, number>;
-}
-
-function createComparisonData(decks: DeckEntry[]): ComparisonCard[] {
-  const cardMap = new Map<string, ComparisonCard>();
-
-  for (const deck of decks) {
-    const parsedCards = parseDeckList(deck.deckList);
-
-    for (const card of parsedCards) {
-      const cardId = `${card.name} ${card.setCode} ${card.number}`;
-
-      let comparisonCard = cardMap.get(cardId);
-
-      if (!comparisonCard) {
-        comparisonCard = {
-          cardId,
-          displayName: `${card.name} (${card.setCode} ${card.number})`,
-          category: card.category,
-          counts: {}
-        };
-        cardMap.set(cardId, comparisonCard);
-      }
-
-      comparisonCard.counts[deck.id] = card.count;
-    }
-  }
-
-  return Array.from(cardMap.values()).toSorted((a, b) => {
-    // First sort by category
-    const aCategoryIndex = VALID_CATEGORIES.indexOf(a.category);
-    const bCategoryIndex = VALID_CATEGORIES.indexOf(b.category);
-
-    if (aCategoryIndex !== bCategoryIndex) {
-      return aCategoryIndex - bCategoryIndex;
-    }
-
-    // Then sort alphabetically within the same category
-    return a.displayName.localeCompare(b.displayName);
-  });
-}
-
 export default function ComparisonPage() {
   const [decks, setDecks] = useState<DeckEntry[]>([
     {
@@ -156,10 +32,14 @@ export default function ComparisonPage() {
       secondaryPokemon: ""
     }
   ]);
-  const [comparisonData, setComparisonData] = useState<ComparisonCard[]>([]);
   const [loadModalOpen, setLoadModalOpen] = useState(false);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [activeDeckId, setActiveDeckId] = useState<string | null>(null);
+
+  const comparisonData = buildDeckComparison(decks);
+  const activeDeck = activeDeckId
+    ? decks.find((d) => d.id === activeDeckId)
+    : undefined;
 
   const addDeck = () => {
     if (decks.length < MAX_DECKS) {
@@ -193,11 +73,6 @@ export default function ComparisonPage() {
     setDecks(
       decks.map((d) => (d.id === deckId ? { ...d, [field]: value } : d))
     );
-  };
-
-  const updateComparison = () => {
-    const data = createComparisonData(decks);
-    setComparisonData(data);
   };
 
   const handleLoadDeck = (savedDeck: SavedDeck) => {
@@ -398,10 +273,6 @@ Energy: 11
           </div>
         </div>
 
-        <div className="flex justify-center">
-          <Button onClick={updateComparison}>Update Comparison</Button>
-        </div>
-
         {comparisonData.length > 0 && (
           <ComparisonTable comparisonData={comparisonData} decks={decks} />
         )}
@@ -427,26 +298,10 @@ Energy: 11
         }
         isOpen={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
-        deckList={
-          activeDeckId
-            ? decks.find((d) => d.id === activeDeckId)?.deckList || ""
-            : ""
-        }
-        initialLabel={
-          activeDeckId
-            ? decks.find((d) => d.id === activeDeckId)?.label || ""
-            : ""
-        }
-        primaryPokemon={
-          activeDeckId
-            ? decks.find((d) => d.id === activeDeckId)?.primaryPokemon || ""
-            : ""
-        }
-        secondaryPokemon={
-          activeDeckId
-            ? decks.find((d) => d.id === activeDeckId)?.secondaryPokemon || ""
-            : ""
-        }
+        deckList={activeDeck?.deckList ?? ""}
+        initialLabel={activeDeck?.label ?? ""}
+        primaryPokemon={activeDeck?.primaryPokemon ?? ""}
+        secondaryPokemon={activeDeck?.secondaryPokemon ?? ""}
       />
     </div>
   );

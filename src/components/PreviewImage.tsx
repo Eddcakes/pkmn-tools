@@ -4,47 +4,22 @@ import { useState } from "react";
 interface PreviewImageProps {
   imageUrl: string;
   cardName: string;
-  width?: number;
-  height?: number;
 }
 
-export function PreviewImage({
-  imageUrl,
-  cardName,
-  width = 192,
-  height = 256
-}: PreviewImageProps) {
+export function PreviewImage({ imageUrl, cardName }: PreviewImageProps) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
 
-  const handleImageLoad = () => {
-    setImageLoaded(true);
-    setImageError(false);
-  };
-
-  const handleImageError = () => {
-    setImageError(true);
-    setImageLoaded(false);
-  };
-
   return (
-    <div className="relative">
-      {/* Loading placeholder */}
+    <div className="w-64">
       {!imageLoaded && !imageError && (
-        <div
-          className="bg-gray-100 rounded flex items-center justify-center"
-          style={{ width: `${width}px`, height: `${height}px` }}
-        >
+        <div className="w-64 aspect-[2.5/3.5] max-h-[calc(100dvh-5rem)] bg-gray-100 rounded flex items-center justify-center">
           <div className="text-gray-500 text-sm">Loading...</div>
         </div>
       )}
 
-      {/* Error placeholder */}
       {imageError && (
-        <div
-          className="bg-gray-100 rounded flex flex-col items-center justify-center"
-          style={{ width: `${width}px`, height: `${height}px` }}
-        >
+        <div className="w-64 aspect-[2.5/3.5] max-h-[calc(100dvh-5rem)] bg-gray-100 rounded flex flex-col items-center justify-center">
           <div className="text-gray-500 text-sm text-center mb-2">
             Image not available
           </div>
@@ -54,16 +29,20 @@ export function PreviewImage({
         </div>
       )}
 
-      {/* Card image */}
       <img
         src={imageUrl}
         alt={cardName}
-        className={`w-80 h-auto rounded ${imageLoaded ? "block" : "hidden"}`}
-        onLoad={handleImageLoad}
-        onError={handleImageError}
+        className={`w-64 max-h-[calc(100dvh-5rem)] h-auto object-contain rounded ${imageLoaded ? "block" : "hidden"}`}
+        onLoad={() => {
+          setImageLoaded(true);
+          setImageError(false);
+        }}
+        onError={() => {
+          setImageError(true);
+          setImageLoaded(false);
+        }}
       />
 
-      {/* Card name caption */}
       {imageLoaded && (
         <div className="mt-2 text-xs text-gray-600 text-center">{cardName}</div>
       )}
