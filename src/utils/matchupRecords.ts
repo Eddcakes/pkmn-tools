@@ -54,6 +54,12 @@ export interface MatchupRecordDraft {
   notes: string;
 }
 
+export function normalizeMatchupSet(value?: unknown): string | undefined {
+  return typeof value === "string"
+    ? value.trim().toUpperCase() || undefined
+    : undefined;
+}
+
 export function validateMatchupRecordDraft(
   draft: MatchupRecordDraft
 ): { ok: true; data: CreateMatchupRecordInput } | { ok: false; error: string } {
@@ -96,7 +102,7 @@ export function validateMatchupRecordDraft(
   }
 
   const format = draft.format.trim() || undefined;
-  const latestSet = draft.latestSet.trim().toUpperCase() || undefined;
+  const latestSet = normalizeMatchupSet(draft.latestSet);
   if (format && !latestSet) {
     return {
       ok: false,

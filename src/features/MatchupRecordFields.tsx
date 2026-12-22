@@ -12,10 +12,7 @@ import {
 interface MatchupRecordFieldsProps {
   idPrefix: string;
   draft: MatchupRecordDraft;
-  onChange: <K extends keyof MatchupRecordDraft>(
-    field: K,
-    value: MatchupRecordDraft[K]
-  ) => void;
+  onChange: (patch: Partial<MatchupRecordDraft>) => void;
   pokemonGroups: MatchupPokemonGroups;
   formatOptions: SelectOption[];
   latestSetOptions: SelectOption[];
@@ -43,7 +40,7 @@ export function MatchupRecordFields({
           id={`${idPrefix}-user-primary-pokemon`}
           name={`${idPrefix}UserPrimaryPokemon`}
           value={draft.userPrimaryPokemon}
-          onChange={(value) => onChange("userPrimaryPokemon", value)}
+          onChange={(value) => onChange({ userPrimaryPokemon: value })}
           groups={pokemonGroups.userPrimary}
           label="Primary Pokemon"
           hideLabel
@@ -56,7 +53,7 @@ export function MatchupRecordFields({
           id={`${idPrefix}-user-secondary-pokemon`}
           name={`${idPrefix}UserSecondaryPokemon`}
           value={draft.userSecondaryPokemon}
-          onChange={(value) => onChange("userSecondaryPokemon", value)}
+          onChange={(value) => onChange({ userSecondaryPokemon: value })}
           groups={pokemonGroups.userSecondary}
           label="Secondary Pokemon (Optional)"
           hideLabel
@@ -71,7 +68,7 @@ export function MatchupRecordFields({
           id={`${idPrefix}-opponent-primary-pokemon`}
           name={`${idPrefix}OpponentPrimaryPokemon`}
           value={draft.opponentPrimaryPokemon}
-          onChange={(value) => onChange("opponentPrimaryPokemon", value)}
+          onChange={(value) => onChange({ opponentPrimaryPokemon: value })}
           groups={pokemonGroups.opponentPrimary}
           label="Primary Pokemon"
           hideLabel
@@ -84,7 +81,7 @@ export function MatchupRecordFields({
           id={`${idPrefix}-opponent-secondary-pokemon`}
           name={`${idPrefix}OpponentSecondaryPokemon`}
           value={draft.opponentSecondaryPokemon}
-          onChange={(value) => onChange("opponentSecondaryPokemon", value)}
+          onChange={(value) => onChange({ opponentSecondaryPokemon: value })}
           groups={pokemonGroups.opponentSecondary}
           label="Secondary Pokemon (Optional)"
           hideLabel
@@ -107,7 +104,7 @@ export function MatchupRecordFields({
           ariaLabel="Match result"
           className="mt-2"
           value={draft.result}
-          onChange={(value) => onChange("result", value)}
+          onChange={(value) => onChange({ result: value })}
           options={MATCHUP_RESULT_OPTIONS}
           disabled={disabled}
         />
@@ -118,7 +115,7 @@ export function MatchupRecordFields({
           id={`${idPrefix}-format`}
           label="Format (Optional)"
           value={draft.format}
-          onChange={(value) => onChange("format", value)}
+          onChange={(value) => onChange({ format: value })}
           options={formatOptions}
           placeholder="Select format..."
           disabled={disabled}
@@ -135,7 +132,7 @@ export function MatchupRecordFields({
           id={`${idPrefix}-latest-set`}
           label="Latest Set"
           value={draft.latestSet}
-          onChange={(value) => onChange("latestSet", value)}
+          onChange={(value) => onChange({ latestSet: value })}
           options={latestSetOptions}
           placeholder="Select latest set..."
           disabled={disabled}
@@ -157,7 +154,7 @@ export function MatchupRecordFields({
         <textarea
           id={`${idPrefix}-notes`}
           value={draft.notes}
-          onChange={(event) => onChange("notes", event.target.value)}
+          onChange={(event) => onChange({ notes: event.target.value })}
           placeholder="Add any notes about the match..."
           disabled={disabled}
           rows={4}

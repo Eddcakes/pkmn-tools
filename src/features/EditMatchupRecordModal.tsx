@@ -62,11 +62,8 @@ export function EditMatchupRecordModal({
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState("");
 
-  const handleFieldChange = <K extends keyof MatchupRecordDraft>(
-    field: K,
-    value: MatchupRecordDraft[K]
-  ) => {
-    setDraft((current) => ({ ...current, [field]: value }));
+  const handleFieldChange = (patch: Partial<MatchupRecordDraft>) => {
+    setDraft((current) => ({ ...current, ...patch }));
   };
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {

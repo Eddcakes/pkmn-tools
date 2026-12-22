@@ -1,22 +1,16 @@
 import { normalizePokemonSlug } from "@/utils/deckArchetype";
-import type {
-  CreateMatchupRecordInput,
-  MatchupRecord,
-  MatchupResult,
-  UpdateMatchupRecordInput
+import {
+  type CreateMatchupRecordInput,
+  type MatchupRecord,
+  type MatchupResult,
+  normalizeMatchupSet,
+  type UpdateMatchupRecordInput
 } from "@/utils/matchupRecords";
 
 import {
   createReactiveValueStore,
   type KeyValueStorage
 } from "./reactiveStorage";
-
-export type {
-  CreateMatchupRecordInput,
-  MatchupRecord,
-  MatchupResult,
-  UpdateMatchupRecordInput
-};
 
 export const RECONNECTING_ERROR =
   "Still reconnecting to your account. Please try again.";
@@ -186,10 +180,6 @@ function normalizeUnknownSlug(value: unknown): string | undefined {
   return typeof value === "string" ? normalizePokemonSlug(value) : undefined;
 }
 
-function normalizeSet(value?: unknown): string | undefined {
-  return normalizeOptionalString(value)?.toUpperCase();
-}
-
 function isValidResult(value: unknown): value is MatchupResult {
   return value === "win" || value === "loss" || value === "tie";
 }
@@ -275,7 +265,7 @@ export function normalizeMatchupRecord(raw: unknown): MatchupRecord | null {
     c.opponentSecondaryPokemon
   );
   const format = normalizeOptionalString(c.format);
-  const latestSet = normalizeSet(c.latestSet);
+  const latestSet = normalizeMatchupSet(c.latestSet);
   const notes = normalizeOptionalString(c.notes);
 
   return {
@@ -381,7 +371,7 @@ export function normalizeMatchupSettings(raw: unknown): MatchupSettings {
   const c = raw as Record<string, unknown>;
   return {
     defaultFormat: normalizeOptionalString(c.defaultFormat),
-    defaultSet: normalizeSet(c.defaultSet),
+    defaultSet: normalizeMatchupSet(c.defaultSet),
     recentUserPrimary: normalizeRecentPokemonList(c.recentUserPrimary),
     recentUserSecondary: normalizeRecentPokemonList(c.recentUserSecondary),
     recentOpponentPrimary: normalizeRecentPokemonList(c.recentOpponentPrimary),
@@ -574,7 +564,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
         input.opponentSecondaryPokemon
       );
       const format = normalizeOptionalString(input.format);
-      const latestSet = normalizeSet(input.latestSet);
+      const latestSet = normalizeMatchupSet(input.latestSet);
       const notes = normalizeOptionalString(input.notes);
 
       return {
@@ -620,7 +610,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
           : existing.format;
       const latestSet =
         "latestSet" in updates
-          ? normalizeSet(updates.latestSet)
+          ? normalizeMatchupSet(updates.latestSet)
           : existing.latestSet;
       const notes =
         "notes" in updates

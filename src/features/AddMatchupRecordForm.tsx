@@ -29,14 +29,14 @@ interface AddMatchupRecordFormProps {
   onRecordSaved: () => void;
 }
 
-const INITIAL_DRAFT: MatchupRecordDraft = {
+type AddMatchupRecordDraft = Omit<MatchupRecordDraft, "format" | "latestSet">;
+
+const INITIAL_DRAFT: AddMatchupRecordDraft = {
   userPrimaryPokemon: "",
   userSecondaryPokemon: "",
   opponentPrimaryPokemon: "",
   opponentSecondaryPokemon: "",
   result: "",
-  format: "",
-  latestSet: "",
   notes: ""
 };
 
@@ -50,7 +50,7 @@ export function AddMatchupRecordForm({
   onOpenSettings,
   onRecordSaved
 }: AddMatchupRecordFormProps) {
-  const [draft, setDraft] = useState<MatchupRecordDraft>(INITIAL_DRAFT);
+  const [draft, setDraft] = useState<AddMatchupRecordDraft>(INITIAL_DRAFT);
   const [formatOverride, setFormatOverride] = useState<string | null>(null);
   const [latestSetOverride, setLatestSetOverride] = useState<string | null>(
     null
@@ -65,19 +65,17 @@ export function AddMatchupRecordForm({
     latestSet: latestSetOverride === null ? defaultSet : latestSetOverride
   };
 
-  const handleFieldChange = <K extends keyof MatchupRecordDraft>(
-    field: K,
-    value: MatchupRecordDraft[K]
-  ) => {
-    if (field === "format") {
-      setFormatOverride(value as string);
-      return;
+  const handleFieldChange = (patch: Partial<MatchupRecordDraft>) => {
+    const { format, latestSet, ...rest } = patch;
+    if (format !== undefined) {
+      setFormatOverride(format);
     }
-    if (field === "latestSet") {
-      setLatestSetOverride(value as string);
-      return;
+    if (latestSet !== undefined) {
+      setLatestSetOverride(latestSet);
     }
-    setDraft((current) => ({ ...current, [field]: value }));
+    if (Object.keys(rest).length > 0) {
+      setDraft((current) => ({ ...current, ...rest }));
+    }
   };
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
