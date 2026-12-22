@@ -9,6 +9,7 @@ import {
   resolveDualSourceView,
   runDualSourceWrite,
   saveMatchupRecordWithRecents,
+  type UserPersistenceOptions,
   validateSavedDeckDraft
 } from "@/stores/userPersistence";
 
@@ -18,6 +19,15 @@ function createDeferred() {
     resolve = res;
   });
   return { promise, resolve };
+}
+
+function createTestPersistence(options: UserPersistenceOptions = {}) {
+  return createUserPersistence({
+    storage: createMemoryStorage(),
+    now: () => "2026-09-01T12:00:00.000Z",
+    generateId: () => "rec-1",
+    ...options
+  });
 }
 
 describe("userPersistence", () => {
@@ -83,7 +93,7 @@ describe("userPersistence", () => {
       });
     });
 
-    it("rejects writes while reconnecting and dispatches guest vs remote writes otherwise", async () => {
+    it("blocks writes while reconnecting without invoking guest or remote writers", async () => {
       const writeGuest = vi.fn(() => "guest");
       const writeRemote = vi.fn(async () => "remote");
 
@@ -97,37 +107,13 @@ describe("userPersistence", () => {
       ).rejects.toThrow(RECONNECTING_ERROR);
       expect(writeGuest).not.toHaveBeenCalled();
       expect(writeRemote).not.toHaveBeenCalled();
-
-      expect(
-        await runDualSourceWrite({
-          auth: { isAuthenticated: false },
-          isReconnecting: false,
-          writeGuest: () => "guest",
-          writeRemote: async () => "remote"
-        })
-      ).toBe("guest");
-
-      expect(
-        await runDualSourceWrite({
-          auth: { isAuthenticated: true },
-          isReconnecting: false,
-          writeGuest: () => "guest",
-          writeRemote: async () => "remote"
-        })
-      ).toBe("remote");
     });
   });
 
   describe("reconcileAuthSession & signOut", () => {
     it("dedupes login sync, retries after failure, and clears guest data on success", async () => {
-      const storage = createMemoryStorage();
       const onSyncError = vi.fn();
-      const persistence = createUserPersistence({
-        storage,
-        now: () => "2026-09-01T12:00:00.000Z",
-        generateId: () => "rec-1",
-        onSyncError
-      });
+      const persistence = createTestPersistence({ onSyncError });
 
       persistence.records.create({
         userPrimaryPokemon: "Raging Bolt",
@@ -169,9 +155,8 @@ describe("userPersistence", () => {
 
     it("guards guest data against stale in-flight sync and clears cloud cache on signOut failure or session expiry", async () => {
       const storage = createMemoryStorage();
-      const persistence = createUserPersistence({
+      const persistence = createTestPersistence({
         storage,
-        now: () => "2026-09-01T12:00:00.000Z",
         generateId: () => "guest-1"
       });
 
@@ -240,11 +225,7 @@ describe("userPersistence", () => {
 
   describe("normalization & draft validation", () => {
     it("normalizes latestSet on guest record create and update", () => {
-      const persistence = createUserPersistence({
-        storage: createMemoryStorage(),
-        now: () => "2026-09-01T12:00:00.000Z",
-        generateId: () => "rec-1"
-      });
+      const persistence = createTestPersistence();
 
       const created = persistence.records.create({
         userPrimaryPokemon: "Dragapult",
@@ -262,12 +243,7 @@ describe("userPersistence", () => {
     });
 
     it("prepends and caps recent Pokemon non-fatally when saving a matchup record", async () => {
-      const persistence = createUserPersistence({
-        storage: createMemoryStorage(),
-        now: () => "2026-09-01T12:00:00.000Z",
-        generateId: () => "rec-1"
-      });
-
+      const persistence = createTestPersistence();
       const consoleErrorSpy = vi
         .spyOn(console, "error")
         .mockImplementation(() => {});

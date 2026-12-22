@@ -134,30 +134,60 @@ describe("buildMatchupChart", () => {
 
   it("distinguishes 0% win rate from noData and applies inclusive tier boundaries", () => {
     // 20 games per opponent hits exact 5% increments (0%, 15%, 20%, 45%, 80%).
-    const cases: Array<[string, number, number, string]> = [
-      ["abra", 0, 0, "veryLow"],
-      ["bulbasaur", 3, 0.15, "veryLow"],
-      ["charmander", 4, 0.2, "low"],
-      ["eevee", 9, 0.45, "average"],
-      ["mew", 16, 0.8, "veryHigh"]
+    const cases = [
+      { opponent: "abra", wins: 0, expectedRate: 0, expectedTier: "veryLow" },
+      {
+        opponent: "bulbasaur",
+        wins: 3,
+        expectedRate: 0.15,
+        expectedTier: "veryLow"
+      },
+      {
+        opponent: "charmander",
+        wins: 4,
+        expectedRate: 0.2,
+        expectedTier: "low"
+      },
+      {
+        opponent: "eevee",
+        wins: 9,
+        expectedRate: 0.45,
+        expectedTier: "average"
+      },
+      {
+        opponent: "mew",
+        wins: 16,
+        expectedRate: 0.8,
+        expectedTier: "veryHigh"
+      }
     ];
 
     const records: MatchupRecord[] = [];
     let id = 1;
-    for (const [opp, wins] of cases) {
+    for (const { opponent, wins } of cases) {
       for (let i = 0; i < 20; i++) {
         records.push(
-          makeRecord(String(id++), "pikachu", opp, i < wins ? "win" : "loss")
+          makeRecord(
+            String(id++),
+            "pikachu",
+            opponent,
+            i < wins ? "win" : "loss"
+          )
         );
       }
     }
 
     const chart = buildMatchupChart(records);
-    expect(chart.rows[0].cells.map((c) => [c.winRate, c.tier])).toEqual(
-      cases.map(([, , expectedRate, expectedTier]) => [
-        expectedRate,
-        expectedTier
-      ])
+    expect(
+      chart.rows[0].cells.map((cell) => ({
+        rate: cell.winRate,
+        tier: cell.tier
+      }))
+    ).toEqual(
+      cases.map(({ expectedRate, expectedTier }) => ({
+        rate: expectedRate,
+        tier: expectedTier
+      }))
     );
   });
 });

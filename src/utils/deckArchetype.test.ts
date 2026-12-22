@@ -7,11 +7,13 @@ import {
 } from "@/utils/deckArchetype";
 
 describe("deckArchetype", () => {
-  it("normalizes display names and special characters to canonical slugs and formats deck labels", () => {
+  it("normalizes display names and special characters to canonical slugs", () => {
     expect(normalizePokemonSlug("Nidoran♀")).toBe("nidoran-f");
     expect(normalizePokemonSlug("Raging Bolt")).toBe("raging-bolt");
     expect(normalizePokemonSlug("not-a-pokemon")).toBeUndefined();
+  });
 
+  it("formats single and dual Pokemon deck display labels", () => {
     expect(formatDeckDisplayLabel("raging-bolt", "ho-oh")).toBe(
       "Raging Bolt + Ho-Oh"
     );

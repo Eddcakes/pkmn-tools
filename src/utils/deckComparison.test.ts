@@ -59,7 +59,7 @@ Energy: 7
     ]);
   });
 
-  it("merges duplicate and case-variant lines, orders categories with uncategorized last, and builds padded preview URLs", () => {
+  it("merges duplicate and case-variant lines and orders categories with uncategorized last", () => {
     const rows = buildDeckComparison([
       {
         id: "1",
@@ -87,18 +87,27 @@ Trainer: 4
         "None:Uncategorized Card (SVI 12)"
       ]
     );
-
-    const [gardevoir, iono] = rows;
-    expect(gardevoir.cells["1"].count).toBe(4);
-    expect(gardevoir.previewImageUrl).toBe(
-      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SV1/SV1_086_R_EN_LG.png"
-    );
-    expect(iono.previewImageUrl).toBe(
-      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_185_R_EN_LG.png"
-    );
+    expect(rows[0].cells["1"].count).toBe(4);
   });
 
-  it("computes deviation tiers, marks identical counts, and handles missing or empty decks", () => {
+  it("builds zero-padded preview image URLs with letter suffixes stripped", () => {
+    const rows = buildDeckComparison([
+      {
+        id: "1",
+        deckList: `
+4 Gardevoir ex SV1 86a
+4 Iono PAL 185
+`
+      }
+    ]);
+
+    expect(rows.map((r) => r.previewImageUrl)).toEqual([
+      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SV1/SV1_086_R_EN_LG.png",
+      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_185_R_EN_LG.png"
+    ]);
+  });
+
+  it("computes deviation tiers across decks and marks identical or absent counts as none", () => {
     expect(buildDeckComparison([{ id: "1", deckList: "" }])).toEqual([]);
 
     const rows = buildDeckComparison([

@@ -213,7 +213,7 @@ describe("Convex persistence and login sync", () => {
   });
 
   describe("syncOnLogin", () => {
-    it("reconciles conflicts by timestamp, deduplicates local records, clears optional fields, and merges settings", async () => {
+    it("reconciles deck and record conflicts by timestamp, clears optional fields when local wins, and deduplicates local records", async () => {
       const t = createTestBackend();
       const user = t.withIdentity({ subject: "user-1" });
 
@@ -245,13 +245,6 @@ describe("Convex persistence and login sync", () => {
         notes: "stale note",
         createdAt: "2026-08-01T00:00:00.000Z",
         updatedAt: "2026-08-05T00:00:00.000Z"
-      });
-      await user.mutation(api.matchupSettings.upsert, {
-        defaultFormat: "H-on",
-        recentUserPrimary: ["charizard", "gardevoir"],
-        recentUserSecondary: [],
-        recentOpponentPrimary: ["lugia"],
-        recentOpponentSecondary: []
       });
 
       const response = await user.mutation(api.syncLocalData.syncOnLogin, {
@@ -311,19 +304,11 @@ describe("Convex persistence and login sync", () => {
             updatedAt: "2026-08-11T00:00:00.000Z"
           }
         ],
-        localSettings: {
-          defaultFormat: "G-on",
-          defaultSet: "cri",
-          recentUserPrimary: ["dragapult", "Charizard", "miraidon"],
-          recentUserSecondary: ["dusknoir"],
-          recentOpponentPrimary: ["gholdengo"],
-          recentOpponentSecondary: []
-        }
+        localSettings: {}
       });
 
       expect(response.decksSynced).toBe(2);
       expect(response.recordsSynced).toBe(2);
-      expect(response.settingsSynced).toBe(true);
 
       const deckById = new Map(response.decks.map((d) => [d.id, d]));
       expect(deckById.get("deck-server-newer")?.label).toBe("Server Wins");
@@ -351,10 +336,41 @@ describe("Convex persistence and login sync", () => {
         result: "tie",
         latestSet: "CRI"
       });
-      expect(response.settings).toEqual({
+    });
+
+    it("merges settings without overwriting existing server defaults and caps recent Pokemon at 5", async () => {
+      const t = createTestBackend();
+      const user = t.withIdentity({ subject: "user-1" });
+
+      await user.mutation(api.matchupSettings.upsert, {
+        defaultFormat: "H-on",
+        recentUserPrimary: ["dragapult", "charizard", "gardevoir", "gholdengo"],
+        recentOpponentPrimary: ["lugia"]
+      });
+
+      const merged = await user.mutation(api.syncLocalData.syncOnLogin, {
+        localDecks: [],
+        localRecords: [],
+        localSettings: {
+          defaultFormat: "G-on",
+          defaultSet: " cri ",
+          recentUserPrimary: ["Gardevoir", "miraidon", "raging-bolt"],
+          recentUserSecondary: ["dusknoir"],
+          recentOpponentPrimary: ["gholdengo"]
+        }
+      });
+
+      expect(merged.settingsSynced).toBe(true);
+      expect(merged.settings).toEqual({
         defaultFormat: "H-on",
         defaultSet: "CRI",
-        recentUserPrimary: ["charizard", "gardevoir", "dragapult", "miraidon"],
+        recentUserPrimary: [
+          "dragapult",
+          "charizard",
+          "gardevoir",
+          "gholdengo",
+          "miraidon"
+        ],
         recentUserSecondary: ["dusknoir"],
         recentOpponentPrimary: ["lugia", "gholdengo"],
         recentOpponentSecondary: []
@@ -398,7 +414,7 @@ describe("Convex persistence and login sync", () => {
       expect(tieBroken.decks[0]?.label).toBe("Same-Timestamp Tie Edit");
     });
 
-    it("strips unknown catalog values, caps merged recents at 5, and isolates users", async () => {
+    it("strips unknown catalog values and isolates users", async () => {
       const t = createTestBackend();
       const otherUser = t.withIdentity({ subject: "other-user" });
       const newUser = t.withIdentity({ subject: "new-user" });
@@ -428,19 +444,10 @@ describe("Convex persistence and login sync", () => {
         ],
         localSettings: {
           defaultFormat: "UNKNOWN-FORMAT",
-          defaultSet: " pbl ",
-          recentUserPrimary: [
-            "dragapult",
-            "charizard",
-            "gardevoir",
-            "gholdengo",
-            "raging-bolt",
-            "miraidon"
-          ]
+          defaultSet: " pbl "
         }
       });
 
-      expect(firstLogin.settingsSynced).toBe(true);
       expect(firstLogin.decks).toEqual([]);
       expect(firstLogin.records).toEqual([
         {
@@ -454,41 +461,11 @@ describe("Convex persistence and login sync", () => {
       ]);
       expect(firstLogin.settings).toEqual({
         defaultSet: "PBL",
-        recentUserPrimary: [
-          "dragapult",
-          "charizard",
-          "gardevoir",
-          "gholdengo",
-          "raging-bolt"
-        ],
+        recentUserPrimary: [],
         recentUserSecondary: [],
         recentOpponentPrimary: [],
         recentOpponentSecondary: []
       });
-
-      await newUser.mutation(api.matchupSettings.upsert, {
-        defaultSet: "PBL",
-        recentUserPrimary: ["dragapult", "charizard", "gardevoir", "gholdengo"]
-      });
-
-      const secondLogin = await newUser.mutation(
-        api.syncLocalData.syncOnLogin,
-        {
-          localDecks: [],
-          localRecords: [],
-          localSettings: {
-            recentUserPrimary: ["Gardevoir", "miraidon", "lugia"]
-          }
-        }
-      );
-
-      expect(secondLogin.settings.recentUserPrimary).toEqual([
-        "dragapult",
-        "charizard",
-        "gardevoir",
-        "gholdengo",
-        "miraidon"
-      ]);
       expect(await otherUser.query(api.savedDecks.list, {})).toHaveLength(1);
     });
 

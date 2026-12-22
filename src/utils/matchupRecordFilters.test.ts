@@ -81,7 +81,7 @@ describe("matchupRecordFilters", () => {
     });
   });
 
-  it("persists latestSet changes, restores only on empty URL, and preserves unrelated params", () => {
+  it("persists latestSet changes, clears all filters, and preserves unrelated URL params", () => {
     const initial = new URLSearchParams({ utm_source: "bookmark" });
 
     const setTransition = applyMatchupFilterChange(initial, "set", " PBL ");
@@ -99,6 +99,13 @@ describe("matchupRecordFilters", () => {
     expect(clearedSet.nextParams.get("set")).toBeNull();
     expect(clearedSet.nextParams.get("utm_source")).toBe("bookmark");
 
+    const clearedAll = clearAllMatchupFilters(setTransition.nextParams);
+    expect(clearedAll.storedLatestSet).toBe("");
+    expect(clearedAll.nextParams.get("set")).toBeNull();
+    expect(clearedAll.nextParams.get("utm_source")).toBe("bookmark");
+  });
+
+  it("restores stored latestSet with replace history only when URL params are empty", () => {
     const restored = restoreStoredLatestSetFilter(
       new URLSearchParams(),
       " PBL "
@@ -113,14 +120,9 @@ describe("matchupRecordFilters", () => {
         "PBL"
       )
     ).toBeNull();
-
-    const clearedAll = clearAllMatchupFilters(setTransition.nextParams);
-    expect(clearedAll.storedLatestSet).toBe("");
-    expect(clearedAll.nextParams.get("set")).toBeNull();
-    expect(clearedAll.nextParams.get("utm_source")).toBe("bookmark");
   });
 
-  it("toggles chart deck filters with push history, guards invalid decks, and clears deck filters with replace history", () => {
+  it("toggles chart deck filters with push history and ignores invalid decks", () => {
     const base = new URLSearchParams({ set: "PBL" });
     const deck = {
       userPrimary: "Dragapult",
@@ -150,10 +152,19 @@ describe("matchupRecordFilters", () => {
     expect(invalidToggle.activated).toBe(false);
     expect(invalidToggle.nextParams.get("userPrimary")).toBeNull();
     expect(invalidToggle.nextParams.get("set")).toBe("PBL");
+  });
 
-    const clearedDeck = clearMatchupDeckFilters(activated.nextParams);
+  it("clears deck filters with replace history while keeping non-deck params", () => {
+    const active = new URLSearchParams({
+      userPrimary: "dragapult",
+      opponentPrimary: "charizard",
+      set: "PBL"
+    });
+
+    const clearedDeck = clearMatchupDeckFilters(active);
     expect(clearedDeck.history).toBe("replace");
     expect(clearedDeck.nextParams.get("userPrimary")).toBeNull();
+    expect(clearedDeck.nextParams.get("opponentPrimary")).toBeNull();
     expect(clearedDeck.nextParams.get("set")).toBe("PBL");
   });
 

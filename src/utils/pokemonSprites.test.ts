@@ -13,6 +13,7 @@ import {
 
 function parsePercent(value: string | number | undefined): number {
   expect(typeof value).toBe("string");
+  expect(value).toMatch(/^-?\d+(?:\.\d+)?%$/);
   return Number.parseFloat(String(value));
 }
 
