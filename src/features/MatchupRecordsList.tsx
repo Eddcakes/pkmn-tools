@@ -10,10 +10,8 @@ import { DeckPokemonBadge } from "@/components/DeckPokemonBadge";
 import type { SelectOption } from "@/components/Select";
 import { MatchupRecordsFilters } from "@/features/MatchupRecordsFilters";
 import { formatDate, formatFileNameFromDateString } from "@/utils/date";
-import type {
-  MatchupPokemonGroups,
-  MatchupRecordFilters
-} from "@/utils/matchupRecordFilters";
+import type { MatchupPokemonGroups } from "@/utils/deckArchetype";
+import type { MatchupRecordFilters } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord } from "@/utils/matchupRecords";
 
 const INITIAL_VISIBLE_RECORDS = 5;

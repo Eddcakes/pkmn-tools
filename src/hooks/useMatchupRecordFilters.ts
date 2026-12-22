@@ -4,66 +4,32 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo } from "react";
 
 import {
-  buildMatchupFilterSearchParams,
-  EMPTY_DECK_FILTERS,
-  EMPTY_MATCHUP_FILTERS,
-  hasAnyDeckFilter,
-  hasAnyMatchupFilter,
-  LATEST_SET_FILTER_STORAGE_KEY,
+  applyMatchupFilterChange,
+  clearAllMatchupFilters,
+  clearMatchupDeckFilters,
+  type FilterTransition,
+  type FilterUpdateOptions,
   type MatchupDeckFilters,
   type MatchupRecordFilters,
-  normalizeMatchupFilterValue,
-  parseMatchupFiltersFromSearchParams
+  readMatchupFilterState,
+  restoreStoredLatestSetFilter,
+  toggleMatchupDeckFilter
 } from "@/utils/matchupRecordFilters";
 
-export type FilterHistoryMode = "replace" | "push";
-
-export interface FilterUpdateOptions {
-  history?: FilterHistoryMode;
-}
-
-function readStoredLatestSet(): string {
+function getBrowserSearchParams(): URLSearchParams | null {
   if (typeof window === "undefined") {
-    return "";
+    return null;
   }
 
-  try {
-    return (
-      window.localStorage.getItem(LATEST_SET_FILTER_STORAGE_KEY)?.trim() ?? ""
-    );
-  } catch {
-    return "";
-  }
+  return new URLSearchParams(window.location.search);
 }
 
-function writeStoredLatestSet(value: string): void {
-  if (typeof window === "undefined") {
+function commitBrowserUrlTransition(transition: FilterTransition | null): void {
+  if (!transition || typeof window === "undefined") {
     return;
   }
 
-  try {
-    const trimmed = value.trim();
-    if (trimmed) {
-      window.localStorage.setItem(LATEST_SET_FILTER_STORAGE_KEY, trimmed);
-    } else {
-      window.localStorage.removeItem(LATEST_SET_FILTER_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors (e.g. private browsing restrictions)
-  }
-}
-
-function updateBrowserUrl(
-  nextFilters: MatchupRecordFilters,
-  historyMode: FilterHistoryMode
-): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  const currentParams = new URLSearchParams(window.location.search);
-  const nextParams = buildMatchupFilterSearchParams(currentParams, nextFilters);
-  const nextQuery = nextParams.toString();
+  const nextQuery = transition.nextParams.toString();
   const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
   const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
@@ -71,7 +37,7 @@ function updateBrowserUrl(
     return;
   }
 
-  if (historyMode === "push") {
+  if (transition.history === "push") {
     window.history.pushState(null, "", nextUrl);
   } else {
     window.history.replaceState(null, "", nextUrl);
@@ -82,41 +48,15 @@ export function useMatchupRecordFilters() {
   const searchParams = useSearchParams();
   const searchParamsKey = searchParams.toString();
 
-  const filters = useMemo(
-    () => parseMatchupFiltersFromSearchParams(searchParams),
+  const { filters, hasAnyFilter, hasAnyDeckFilter } = useMemo(
+    () => readMatchupFilterState(searchParams),
     [searchParams]
   );
 
-  // Restore the saved latestSet when /matchup-records has no query params,
-  // using replaceState so browser Back does not loop.
   useEffect(() => {
-    if (searchParamsKey.length > 0) {
-      return;
-    }
-
-    const storedLatestSet = readStoredLatestSet();
-    if (!storedLatestSet) {
-      return;
-    }
-
-    updateBrowserUrl(
-      {
-        ...EMPTY_MATCHUP_FILTERS,
-        set: storedLatestSet
-      },
-      "replace"
-    );
+    const currentParams = new URLSearchParams(searchParamsKey);
+    commitBrowserUrlTransition(restoreStoredLatestSetFilter(currentParams));
   }, [searchParamsKey]);
-
-  const getCurrentFilters = useCallback((): MatchupRecordFilters => {
-    if (typeof window === "undefined") {
-      return filters;
-    }
-
-    return parseMatchupFiltersFromSearchParams(
-      new URLSearchParams(window.location.search)
-    );
-  }, [filters]);
 
   const setFilter = useCallback(
     <K extends keyof MatchupRecordFilters>(
@@ -124,68 +64,56 @@ export function useMatchupRecordFilters() {
       value: string,
       options?: FilterUpdateOptions
     ) => {
-      const normalized = normalizeMatchupFilterValue(key, value);
-      if (key === "set") {
-        writeStoredLatestSet(normalized);
+      const currentParams = getBrowserSearchParams();
+      if (!currentParams) {
+        return;
       }
 
-      const nextFilters: MatchupRecordFilters = {
-        ...getCurrentFilters(),
-        [key]: normalized
-      };
-      updateBrowserUrl(nextFilters, options?.history ?? "replace");
+      commitBrowserUrlTransition(
+        applyMatchupFilterChange(currentParams, key, value, options)
+      );
     },
-    [getCurrentFilters]
+    []
   );
 
-  const setDeckFilters = useCallback(
-    (deck: MatchupDeckFilters, options?: FilterUpdateOptions) => {
-      const nextFilters: MatchupRecordFilters = {
-        ...getCurrentFilters(),
-        userPrimary: normalizeMatchupFilterValue(
-          "userPrimary",
-          deck.userPrimary
-        ),
-        userSecondary: normalizeMatchupFilterValue(
-          "userSecondary",
-          deck.userSecondary
-        ),
-        opponentPrimary: normalizeMatchupFilterValue(
-          "opponentPrimary",
-          deck.opponentPrimary
-        ),
-        opponentSecondary: normalizeMatchupFilterValue(
-          "opponentSecondary",
-          deck.opponentSecondary
-        )
-      };
-      updateBrowserUrl(nextFilters, options?.history ?? "replace");
+  const toggleDeckFilters = useCallback(
+    (deck: MatchupDeckFilters, options?: FilterUpdateOptions): boolean => {
+      const currentParams = getBrowserSearchParams();
+      if (!currentParams) {
+        return false;
+      }
+
+      const transition = toggleMatchupDeckFilter(currentParams, deck, options);
+      commitBrowserUrlTransition(transition);
+      return transition.activated;
     },
-    [getCurrentFilters]
+    []
   );
 
-  const clearDeckFilters = useCallback(
-    (options?: FilterUpdateOptions) => {
-      const nextFilters: MatchupRecordFilters = {
-        ...getCurrentFilters(),
-        ...EMPTY_DECK_FILTERS
-      };
-      updateBrowserUrl(nextFilters, options?.history ?? "replace");
-    },
-    [getCurrentFilters]
-  );
+  const clearDeckFilters = useCallback((options?: FilterUpdateOptions) => {
+    const currentParams = getBrowserSearchParams();
+    if (!currentParams) {
+      return;
+    }
+
+    commitBrowserUrlTransition(clearMatchupDeckFilters(currentParams, options));
+  }, []);
 
   const clearAllFilters = useCallback((options?: FilterUpdateOptions) => {
-    writeStoredLatestSet("");
-    updateBrowserUrl(EMPTY_MATCHUP_FILTERS, options?.history ?? "replace");
+    const currentParams = getBrowserSearchParams();
+    if (!currentParams) {
+      return;
+    }
+
+    commitBrowserUrlTransition(clearAllMatchupFilters(currentParams, options));
   }, []);
 
   return {
     filters,
-    hasAnyFilter: hasAnyMatchupFilter(filters),
-    hasAnyDeckFilter: hasAnyDeckFilter(filters),
+    hasAnyFilter,
+    hasAnyDeckFilter,
     setFilter,
-    setDeckFilters,
+    toggleDeckFilters,
     clearDeckFilters,
     clearAllFilters
   };

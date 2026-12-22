@@ -15,11 +15,13 @@ import {
   useMatchupRecords,
   useMatchupSettings
 } from "@/hooks/useUserPersistence";
-import { buildPokemonGroups } from "@/utils/deckArchetype";
+import {
+  buildPokemonGroups,
+  type MatchupPokemonGroups
+} from "@/utils/deckArchetype";
 import {
   filterMatchupRecords,
-  type MatchupDeckFilters,
-  type MatchupPokemonGroups
+  type MatchupDeckFilters
 } from "@/utils/matchupRecordFilters";
 import type { MatchupRecord } from "@/utils/matchupRecords";
 
@@ -38,7 +40,7 @@ function MatchupRecordsPageContent() {
     hasAnyFilter,
     hasAnyDeckFilter,
     setFilter,
-    setDeckFilters,
+    toggleDeckFilters,
     clearDeckFilters,
     clearAllFilters
   } = useMatchupRecordFilters();
@@ -131,17 +133,10 @@ function MatchupRecordsPageContent() {
     }
   };
 
-  const handleToggleChartCell = (
-    deck: MatchupDeckFilters,
-    isCurrentlyActive: boolean
-  ) => {
-    if (isCurrentlyActive) {
-      clearDeckFilters({ history: "push" });
-      return;
+  const handleToggleChartCell = (deck: MatchupDeckFilters) => {
+    if (toggleDeckFilters(deck)) {
+      setShowFilters(true);
     }
-
-    setDeckFilters(deck, { history: "push" });
-    setShowFilters(true);
   };
 
   return (

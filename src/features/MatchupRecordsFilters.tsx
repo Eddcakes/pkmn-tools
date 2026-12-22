@@ -1,10 +1,8 @@
 import { Button } from "@/components/Button";
 import { PkmnSelector } from "@/components/PkmnSelector";
 import { Select, type SelectOption } from "@/components/Select";
-import type {
-  MatchupPokemonGroups,
-  MatchupRecordFilters
-} from "@/utils/matchupRecordFilters";
+import type { MatchupPokemonGroups } from "@/utils/deckArchetype";
+import type { MatchupRecordFilters } from "@/utils/matchupRecordFilters";
 
 interface MatchupRecordsFiltersProps {
   filters: MatchupRecordFilters;
