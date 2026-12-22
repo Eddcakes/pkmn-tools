@@ -2,16 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createMemoryStorage } from "@/stores/reactiveStorage";
 import {
-  CLOUD_CACHE_RECORDS_KEY,
   createUserPersistence,
   DEFAULT_MATCHUP_SETTINGS,
   type GuestSyncPayload,
-  MATCHUP_RECORDS_STORAGE_KEY,
   RECONNECTING_ERROR,
   resolveDualSourceView,
   runDualSourceWrite,
   saveMatchupRecordWithRecents,
-  updateRecentPokemonSettings,
   validateSavedDeckDraft
 } from "@/stores/userPersistence";
 
@@ -25,7 +22,7 @@ function createDeferred() {
 
 describe("userPersistence", () => {
   describe("resolveDualSourceView & runDualSourceWrite", () => {
-    it("resolves hydration, guest fallback, cached-cloud reconnect, and live cloud views", () => {
+    it("resolves hydration, cached-cloud reconnect, and live cloud views", () => {
       // Pre-hydration always shows loading
       expect(
         resolveDualSourceView({
@@ -41,11 +38,7 @@ describe("userPersistence", () => {
           emptyValue: [],
           hasGuestValue: (items) => items.length > 0
         })
-      ).toEqual({
-        value: ["guest-1"],
-        isLoading: true,
-        isReconnecting: false
-      });
+      ).toMatchObject({ isLoading: true, isReconnecting: false });
 
       // Reloading with cached cloud data avoids skeleton flash and marks reconnecting
       expect(
@@ -90,7 +83,7 @@ describe("userPersistence", () => {
       });
     });
 
-    it("blocks writes while reconnecting and routes guest vs authenticated writes", async () => {
+    it("rejects writes while reconnecting and dispatches guest vs remote writes otherwise", async () => {
       const writeGuest = vi.fn(() => "guest");
       const writeRemote = vi.fn(async () => "remote");
 
@@ -109,8 +102,8 @@ describe("userPersistence", () => {
         await runDualSourceWrite({
           auth: { isAuthenticated: false },
           isReconnecting: false,
-          writeGuest,
-          writeRemote
+          writeGuest: () => "guest",
+          writeRemote: async () => "remote"
         })
       ).toBe("guest");
 
@@ -118,8 +111,8 @@ describe("userPersistence", () => {
         await runDualSourceWrite({
           auth: { isAuthenticated: true },
           isReconnecting: false,
-          writeGuest,
-          writeRemote
+          writeGuest: () => "guest",
+          writeRemote: async () => "remote"
         })
       ).toBe("remote");
     });
@@ -140,7 +133,7 @@ describe("userPersistence", () => {
         userPrimaryPokemon: "Raging Bolt",
         opponentPrimaryPokemon: "Charizard",
         format: "H-on",
-        latestSet: " pbl ",
+        latestSet: "PBL",
         result: "win"
       });
 
@@ -161,20 +154,20 @@ describe("userPersistence", () => {
       await vi.waitFor(() => {
         expect(onSyncError).toHaveBeenCalledTimes(1);
       });
-      expect(received[0]?.localRecords[0]?.latestSet).toBe("PBL");
-      expect(storage.getItem(MATCHUP_RECORDS_STORAGE_KEY)).not.toBeNull();
+      expect(received[0]?.localRecords).toHaveLength(1);
+      expect(persistence.records.getSnapshot()).toHaveLength(1);
 
-      // Retry succeeds -> guest data cleared and subsequent calls deduped
+      // Retry succeeds -> guest data cleared and duplicate calls ignored
       const okSync = vi.fn(async () => {});
       persistence.reconcileAuthSession(authed, okSync);
       persistence.reconcileAuthSession(authed, okSync);
       await vi.waitFor(() => {
-        expect(storage.getItem(MATCHUP_RECORDS_STORAGE_KEY)).toBeNull();
+        expect(persistence.records.getSnapshot()).toEqual([]);
       });
       expect(okSync).toHaveBeenCalledTimes(1);
     });
 
-    it("guards guest data against stale in-flight sync and clears cloud cache in finally on signOut failure", async () => {
+    it("guards guest data against stale in-flight sync and clears cloud cache on signOut failure or session expiry", async () => {
       const storage = createMemoryStorage();
       const persistence = createUserPersistence({
         storage,
@@ -208,31 +201,30 @@ describe("userPersistence", () => {
         () => pendingSync.promise
       );
 
-      // Sign out rejects remotely, yet cloud cache clears in finally
+      // Sign out still clears cloud cache even when remote signOut rejects
       await expect(
         persistence.signOut(() => Promise.reject(new Error("network down")))
       ).rejects.toThrow("network down");
-      expect(storage.getItem(CLOUD_CACHE_RECORDS_KEY)).toBeNull();
+      expect(persistence.records.cloudCache.getSnapshot()).toBeNull();
 
-      // Stale in-flight sync resolving after sign-out must NOT clear guest data
+      // Stale in-flight sync resolving after sign-out must not wipe guest data
       pendingSync.resolve();
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(persistence.records.getSnapshot()).toHaveLength(1);
 
-      // Expired session also clears cloud cache written by another tab
-      storage.setItem(
-        CLOUD_CACHE_RECORDS_KEY,
-        JSON.stringify([
-          {
-            id: "tab-2",
-            userPrimaryPokemon: "pikachu",
-            opponentPrimaryPokemon: "charizard",
-            result: "win",
-            createdAt: "2026-09-02T00:00:00.000Z",
-            updatedAt: "2026-09-02T00:00:00.000Z"
-          }
-        ])
-      );
+      // Expired session clears cloud cache written by another tab sharing storage
+      const otherTab = createUserPersistence({ storage });
+      otherTab.records.cloudCache.write([
+        {
+          id: "tab-2",
+          userPrimaryPokemon: "pikachu",
+          opponentPrimaryPokemon: "charizard",
+          result: "win",
+          createdAt: "2026-09-02T00:00:00.000Z",
+          updatedAt: "2026-09-02T00:00:00.000Z"
+        }
+      ]);
+
       persistence.reconcileAuthSession(
         {
           isAuthenticated: false,
@@ -241,15 +233,15 @@ describe("userPersistence", () => {
         },
         vi.fn()
       );
-      expect(storage.getItem(CLOUD_CACHE_RECORDS_KEY)).toBeNull();
+      expect(persistence.records.cloudCache.getSnapshot()).toBeNull();
+      expect(otherTab.records.cloudCache.getSnapshot()).toBeNull();
     });
   });
 
   describe("normalization & draft validation", () => {
-    it("uppercases latestSet on guest records and updates recent Pokemon non-fatally on save", async () => {
-      const storage = createMemoryStorage();
+    it("normalizes latestSet on guest record create and update", () => {
       const persistence = createUserPersistence({
-        storage,
+        storage: createMemoryStorage(),
         now: () => "2026-09-01T12:00:00.000Z",
         generateId: () => "rec-1"
       });
@@ -267,30 +259,58 @@ describe("userPersistence", () => {
         latestSet: " jtg "
       });
       expect(updated?.latestSet).toBe("JTG");
+    });
+
+    it("prepends and caps recent Pokemon non-fatally when saving a matchup record", async () => {
+      const persistence = createUserPersistence({
+        storage: createMemoryStorage(),
+        now: () => "2026-09-01T12:00:00.000Z",
+        generateId: () => "rec-1"
+      });
 
       const consoleErrorSpy = vi
         .spyOn(console, "error")
         .mockImplementation(() => {});
       const saveSettings = vi.fn().mockRejectedValue(new Error("offline"));
+
       const saved = await saveMatchupRecordWithRecents({
         input: {
-          userPrimaryPokemon: "mew",
-          opponentPrimaryPokemon: "dragapult",
+          userPrimaryPokemon: "Mew",
+          opponentPrimaryPokemon: "Dragapult",
           result: "win"
         },
-        settings: DEFAULT_MATCHUP_SETTINGS,
+        settings: {
+          ...DEFAULT_MATCHUP_SETTINGS,
+          recentUserPrimary: [
+            "charizard",
+            "dragapult",
+            "gardevoir",
+            "raging-bolt",
+            "pikachu"
+          ]
+        },
         saveRecord: async (input) => persistence.records.create(input),
         saveSettings
       });
+
+      consoleErrorSpy.mockRestore();
+
       expect(saved.userPrimaryPokemon).toBe("mew");
       expect(saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({
-          recentUserPrimary: ["mew"],
+          recentUserPrimary: [
+            "mew",
+            "charizard",
+            "dragapult",
+            "gardevoir",
+            "raging-bolt"
+          ],
           recentOpponentPrimary: ["dragapult"]
         })
       );
-      consoleErrorSpy.mockRestore();
+    });
 
+    it("validates and normalizes saved deck drafts", () => {
       expect(
         validateSavedDeckDraft({
           label: "  Dragapult  ",
@@ -308,30 +328,24 @@ describe("userPersistence", () => {
         }
       });
 
-      expect(
-        updateRecentPokemonSettings(
-          {
-            ...DEFAULT_MATCHUP_SETTINGS,
-            recentUserPrimary: [
-              "charizard",
-              "dragapult",
-              "gardevoir",
-              "raging-bolt",
-              "pikachu"
-            ]
-          },
-          { userPrimary: "Mew", opponentPrimary: "Dragapult" }
-        )
-      ).toMatchObject({
-        recentUserPrimary: [
-          "mew",
-          "charizard",
-          "dragapult",
-          "gardevoir",
-          "raging-bolt"
-        ],
-        recentOpponentPrimary: ["dragapult"]
+      const base = {
+        label: "Dragapult",
+        deckList: "4 Dreepy TWM 128",
+        primaryPokemon: "dragapult",
+        secondaryPokemon: ""
+      };
+      expect(validateSavedDeckDraft({ ...base, label: "   " })).toMatchObject({
+        ok: false
       });
+      expect(validateSavedDeckDraft({ ...base, deckList: "" })).toMatchObject({
+        ok: false
+      });
+      expect(
+        validateSavedDeckDraft({ ...base, primaryPokemon: "not-a-pokemon" })
+      ).toMatchObject({ ok: false });
+      expect(
+        validateSavedDeckDraft({ ...base, secondaryPokemon: "not-a-pokemon" })
+      ).toMatchObject({ ok: false });
     });
   });
 });

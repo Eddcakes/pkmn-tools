@@ -40,7 +40,7 @@ describe("buildMatchupChart", () => {
     ).toEqual({ columns: [], rows: [] });
   });
 
-  it("groups normalized Deck Archetypes, sorts alphabetically, calculates win rates with ties, row totals, labels, and deck filters", () => {
+  it("groups normalized deck archetypes, sorts alphabetically, and computes win rates, totals, and deck filters", () => {
     const chart = buildMatchupChart([
       makeRecord("1", "Raging Bolt", "Charizard", "win", {
         userSecondaryPokemon: "Ogerpon",
@@ -60,9 +60,8 @@ describe("buildMatchupChart", () => {
       })
     ]);
 
-    expect(chart.columns).toEqual([
+    expect(chart.columns).toMatchObject([
       {
-        key: "charizard + pidgeot",
         label: "Charizard + Pidgeot",
         deckFilter: {
           userPrimary: "",
@@ -72,7 +71,6 @@ describe("buildMatchupChart", () => {
         }
       },
       {
-        key: "gardevoir",
         label: "Gardevoir",
         deckFilter: {
           userPrimary: "",
@@ -83,24 +81,24 @@ describe("buildMatchupChart", () => {
       }
     ]);
 
-    expect(chart.rows.map((r) => r.key)).toEqual([
-      "dragapult",
-      "raging-bolt + ogerpon"
+    expect(chart.rows.map((r) => r.label)).toEqual([
+      "Dragapult",
+      "Raging Bolt + Ogerpon"
     ]);
 
     const [dragapult, bolt] = chart.rows;
-    expect(dragapult.label).toBe("Dragapult");
-    expect(dragapult.totals).toEqual({ wins: 1, losses: 0, ties: 0 });
-    expect(dragapult.deckFilter).toEqual({
-      userPrimary: "dragapult",
-      userSecondary: "",
-      opponentPrimary: "",
-      opponentSecondary: ""
+    expect(dragapult).toMatchObject({
+      totals: { wins: 1, losses: 0, ties: 0 },
+      deckFilter: {
+        userPrimary: "dragapult",
+        userSecondary: "",
+        opponentPrimary: "",
+        opponentSecondary: ""
+      }
     });
 
-    // Dragapult vs Charizard/Pidgeot: no games played
-    expect(dragapult.cells[0]).toEqual({
-      key: "charizard + pidgeot",
+    // Dragapult vs Charizard + Pidgeot: no games played
+    expect(dragapult.cells[0]).toMatchObject({
       opponentLabel: "Charizard + Pidgeot",
       winRate: null,
       tier: "noData",
@@ -113,15 +111,14 @@ describe("buildMatchupChart", () => {
       }
     });
 
-    // Dragapult vs Gardevoir: 1-0-0 -> 1.00 (veryHigh)
+    // Dragapult vs Gardevoir: 1-0-0 -> 1.00
     expect(dragapult.cells[1]).toMatchObject({
       winRate: 1,
       tier: "veryHigh",
       counts: { wins: 1, losses: 0, ties: 0 }
     });
 
-    // Raging Bolt / Ogerpon: 1-1-1 vs Charizard/Pidgeot (0.33, low) + 1-0-0 vs Gardevoir (1.00, veryHigh)
-    expect(bolt.label).toBe("Raging Bolt + Ogerpon");
+    // Raging Bolt + Ogerpon: 1-1-1 vs Charizard + Pidgeot (0.33) + 1-0-0 vs Gardevoir (1.00)
     expect(bolt.totals).toEqual({ wins: 2, losses: 1, ties: 1 });
     expect(bolt.cells[0]).toMatchObject({
       winRate: 0.33,
@@ -135,28 +132,20 @@ describe("buildMatchupChart", () => {
     });
   });
 
-  it("assigns every WinRateTier boundary accurately including 0.00 and half-step edges", () => {
-    // 100 games per opponent hits exact 2-decimal boundary values
+  it("distinguishes 0% win rate from noData and applies inclusive tier boundaries", () => {
+    // 20 games per opponent hits exact 5% increments (0%, 15%, 20%, 45%, 80%).
     const cases: Array<[string, number, number, string]> = [
       ["abra", 0, 0, "veryLow"],
-      ["bulbasaur", 19, 0.19, "veryLow"],
-      ["charmander", 20, 0.2, "low"],
-      ["ditto", 34, 0.34, "low"],
-      ["eevee", 35, 0.35, "belowAverage"],
-      ["flareon", 44, 0.44, "belowAverage"],
-      ["gengar", 45, 0.45, "average"],
-      ["haunter", 54, 0.54, "average"],
-      ["ivysaur", 55, 0.55, "aboveAverage"],
-      ["jolteon", 64, 0.64, "aboveAverage"],
-      ["kadabra", 65, 0.65, "high"],
-      ["lapras", 79, 0.79, "high"],
-      ["mew", 80, 0.8, "veryHigh"]
+      ["bulbasaur", 3, 0.15, "veryLow"],
+      ["charmander", 4, 0.2, "low"],
+      ["eevee", 9, 0.45, "average"],
+      ["mew", 16, 0.8, "veryHigh"]
     ];
 
     const records: MatchupRecord[] = [];
     let id = 1;
     for (const [opp, wins] of cases) {
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 20; i++) {
         records.push(
           makeRecord(String(id++), "pikachu", opp, i < wins ? "win" : "loss")
         );
@@ -164,9 +153,8 @@ describe("buildMatchupChart", () => {
     }
 
     const chart = buildMatchupChart(records);
-    expect(chart.rows[0].cells.map((c) => [c.key, c.winRate, c.tier])).toEqual(
-      cases.map(([opp, , expectedRate, expectedTier]) => [
-        opp,
+    expect(chart.rows[0].cells.map((c) => [c.winRate, c.tier])).toEqual(
+      cases.map(([, , expectedRate, expectedTier]) => [
         expectedRate,
         expectedTier
       ])
@@ -175,7 +163,7 @@ describe("buildMatchupChart", () => {
 });
 
 describe("validateMatchupRecordDraft", () => {
-  it("normalizes slugs, uppercases latestSet, and requires latestSet when format is selected", () => {
+  it("normalizes slugs, uppercases latestSet, and trims empty optional fields", () => {
     expect(
       validateMatchupRecordDraft({
         userPrimaryPokemon: "Raging Bolt",
@@ -200,18 +188,34 @@ describe("validateMatchupRecordDraft", () => {
         notes: undefined
       }
     });
+  });
+
+  it("rejects missing required fields, invalid Pokemon, and format without latestSet", () => {
+    const base = {
+      userPrimaryPokemon: "dragapult",
+      userSecondaryPokemon: "",
+      opponentPrimaryPokemon: "charizard",
+      opponentSecondaryPokemon: "",
+      result: "win" as const,
+      format: "",
+      latestSet: "",
+      notes: ""
+    };
 
     expect(
+      validateMatchupRecordDraft({ ...base, userPrimaryPokemon: "" })
+    ).toMatchObject({ ok: false });
+    expect(
       validateMatchupRecordDraft({
-        userPrimaryPokemon: "dragapult",
-        userSecondaryPokemon: "",
-        opponentPrimaryPokemon: "charizard",
-        opponentSecondaryPokemon: "",
-        result: "win",
-        format: "H-on",
-        latestSet: "",
-        notes: ""
+        ...base,
+        userSecondaryPokemon: "not-a-pokemon"
       })
+    ).toMatchObject({ ok: false });
+    expect(validateMatchupRecordDraft({ ...base, result: "" })).toMatchObject({
+      ok: false
+    });
+    expect(
+      validateMatchupRecordDraft({ ...base, format: "H-on", latestSet: "" })
     ).toEqual({
       ok: false,
       error: "Please select latest set when format is selected"

@@ -28,7 +28,6 @@ const SAMPLE_RECORDS: MatchupRecord[] = [
   {
     id: "2",
     userPrimaryPokemon: "gardevoir",
-    userSecondaryPokemon: "",
     opponentPrimaryPokemon: "charizard",
     opponentSecondaryPokemon: "pidgeot",
     format: "G-on",
@@ -82,7 +81,7 @@ describe("matchupRecordFilters", () => {
     });
   });
 
-  it("emits latestSet persistence intent, restores only on empty URL, and preserves unrelated params", () => {
+  it("persists latestSet changes, restores only on empty URL, and preserves unrelated params", () => {
     const initial = new URLSearchParams({ utm_source: "bookmark" });
 
     const setTransition = applyMatchupFilterChange(initial, "set", " PBL ");
@@ -91,7 +90,6 @@ describe("matchupRecordFilters", () => {
     expect(setTransition.nextParams.get("set")).toBe("PBL");
     expect(setTransition.nextParams.get("utm_source")).toBe("bookmark");
 
-    // Clearing set alone clears storedLatestSet
     const clearedSet = applyMatchupFilterChange(
       setTransition.nextParams,
       "set",
@@ -101,7 +99,6 @@ describe("matchupRecordFilters", () => {
     expect(clearedSet.nextParams.get("set")).toBeNull();
     expect(clearedSet.nextParams.get("utm_source")).toBe("bookmark");
 
-    // Empty URL restores persisted latestSet with replace (no Back-button loop)
     const restored = restoreStoredLatestSetFilter(
       new URLSearchParams(),
       " PBL "
@@ -109,7 +106,7 @@ describe("matchupRecordFilters", () => {
     expect(restored?.history).toBe("replace");
     expect(restored?.nextParams.get("set")).toBe("PBL");
 
-    // Non-empty URL skips restore so explicit links / bookmarks are not clobbered
+    // Non-empty URL skips restore so explicit links / bookmarks are not clobbered.
     expect(
       restoreStoredLatestSetFilter(
         new URLSearchParams({ format: "H-on" }),
@@ -117,14 +114,13 @@ describe("matchupRecordFilters", () => {
       )
     ).toBeNull();
 
-    // Clearing all wipes filter params and stored latestSet while keeping unrelated params
     const clearedAll = clearAllMatchupFilters(setTransition.nextParams);
     expect(clearedAll.storedLatestSet).toBe("");
     expect(clearedAll.nextParams.get("set")).toBeNull();
     expect(clearedAll.nextParams.get("utm_source")).toBe("bookmark");
   });
 
-  it("toggles chart deck filters with push history, guards empty/invalid decks, and clears deck filters cleanly", () => {
+  it("toggles chart deck filters with push history, guards invalid decks, and clears deck filters with replace history", () => {
     const base = new URLSearchParams({ set: "PBL" });
     const deck = {
       userPrimary: "Dragapult",
@@ -139,14 +135,12 @@ describe("matchupRecordFilters", () => {
     expect(activated.nextParams.get("userPrimary")).toBe("dragapult");
     expect(activated.nextParams.get("set")).toBe("PBL");
 
-    // Toggling the same deck again clears deck filters and preserves set
     const deactivated = toggleMatchupDeckFilter(activated.nextParams, deck);
     expect(deactivated.activated).toBe(false);
     expect(deactivated.history).toBe("push");
     expect(deactivated.nextParams.get("userPrimary")).toBeNull();
     expect(deactivated.nextParams.get("set")).toBe("PBL");
 
-    // Empty or invalid deck never reports activated: true
     const invalidToggle = toggleMatchupDeckFilter(activated.nextParams, {
       userPrimary: "not-a-pokemon",
       userSecondary: "",
@@ -157,14 +151,13 @@ describe("matchupRecordFilters", () => {
     expect(invalidToggle.nextParams.get("userPrimary")).toBeNull();
     expect(invalidToggle.nextParams.get("set")).toBe("PBL");
 
-    // Explicit clearDeckFilters uses replace history
     const clearedDeck = clearMatchupDeckFilters(activated.nextParams);
     expect(clearedDeck.history).toBe("replace");
     expect(clearedDeck.nextParams.get("userPrimary")).toBeNull();
     expect(clearedDeck.nextParams.get("set")).toBe("PBL");
   });
 
-  it("filters records by deck, set, and date range and matches deck equality without empty false positives", () => {
+  it("filters records by deck, set, and date range", () => {
     const byDeck = filterMatchupRecords(
       SAMPLE_RECORDS,
       readMatchupFilterState(
@@ -189,7 +182,9 @@ describe("matchupRecordFilters", () => {
       ).filters
     );
     expect(byDate.map((r) => r.id)).toEqual(["2"]);
+  });
 
+  it("matches deck filters case-insensitively and treats empty filters as never equal", () => {
     const empty = {
       userPrimary: "",
       userSecondary: "",

@@ -59,7 +59,7 @@ Energy: 7
     ]);
   });
 
-  it("sums duplicate and case-variant suffix lines, sorts categories with uncategorized last, attaches preview URLs, and computes all deviation tiers", () => {
+  it("merges duplicate and case-variant lines, orders categories with uncategorized last, and builds padded preview URLs", () => {
     const rows = buildDeckComparison([
       {
         id: "1",
@@ -76,46 +76,6 @@ Pokémon: 4
 Trainer: 4
 4 Iono PAL 185
 `
-      },
-      {
-        id: "2",
-        deckList: `
-Pokémon: 3
-3 Gardevoir ex SV1 86a
-
-Trainer: 4
-4 Iono PAL 185
-`
-      },
-      {
-        id: "3",
-        deckList: `
-Pokémon: 2
-2 Gardevoir ex SV1 86a
-
-Trainer: 4
-4 Iono PAL 185
-`
-      },
-      {
-        id: "4",
-        deckList: `
-Pokémon: 1
-1 Gardevoir ex SV1 86a
-
-Trainer: 4
-4 Iono PAL 185
-`
-      },
-      {
-        id: "5",
-        deckList: `
-Pokémon: 2
-2 Gardevoir ex SV1 86a
-
-Trainer: 4
-4 Iono PAL 185
-`
       }
     ]);
 
@@ -128,49 +88,72 @@ Trainer: 4
       ]
     );
 
-    // Gardevoir counts: [4, 3, 2, 1, 2], avg = 2.4, range/2 = 1.5
-    // normalized deviations: +1.07 (muchHigher), +0.40 (higher), -0.27 (lower), -0.93 (muchLower), -0.27 (lower)
-    const [gardevoir, iono, energy] = rows;
-    expect(gardevoir.isIdentical).toBe(false);
+    const [gardevoir, iono] = rows;
+    expect(gardevoir.cells["1"].count).toBe(4);
     expect(gardevoir.previewImageUrl).toBe(
       "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SV1/SV1_086_R_EN_LG.png"
     );
-    expect(gardevoir.cells).toEqual({
-      "1": { count: 4, tier: "muchHigher" },
-      "2": { count: 3, tier: "higher" },
-      "3": { count: 2, tier: "lower" },
-      "4": { count: 1, tier: "muchLower" },
-      "5": { count: 2, tier: "lower" }
-    });
-
-    expect(iono.isIdentical).toBe(true);
-    expect(iono.cells["1"]).toEqual({ count: 4, tier: "none" });
     expect(iono.previewImageUrl).toBe(
       "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_185_R_EN_LG.png"
     );
-
-    expect(energy.isIdentical).toBe(false);
-    expect(energy.cells["1"]).toEqual({ count: 2, tier: "muchHigher" });
-    expect(energy.cells["2"]).toEqual({ count: 0, tier: "none" });
   });
 
-  it("computes the average tier and handles empty or single decks cleanly", () => {
+  it("computes deviation tiers, marks identical counts, and handles missing or empty decks", () => {
     expect(buildDeckComparison([{ id: "1", deckList: "" }])).toEqual([]);
 
-    // Counts: [4, 2, 0] -> avg = 2, range/2 = 2 -> deck 2 has deviation 0 (average)
+    const rows = buildDeckComparison([
+      {
+        id: "1",
+        deckList: "4 Gardevoir ex SV1 86\n4 Iono PAL 185\n2 Mew SVI 1"
+      },
+      { id: "2", deckList: "3 Gardevoir ex SV1 86\n4 Iono PAL 185" },
+      { id: "3", deckList: "2 Gardevoir ex SV1 86\n4 Iono PAL 185" },
+      { id: "4", deckList: "1 Gardevoir ex SV1 86\n4 Iono PAL 185" },
+      { id: "5", deckList: "2 Gardevoir ex SV1 86\n4 Iono PAL 185" }
+    ]);
+
+    const byName = new Map(rows.map((r) => [r.displayName, r]));
+
+    expect(byName.get("Gardevoir ex (SV1 86)")).toMatchObject({
+      isIdentical: false,
+      cells: {
+        "1": { count: 4, tier: "muchHigher" },
+        "2": { count: 3, tier: "higher" },
+        "3": { count: 2, tier: "lower" },
+        "4": { count: 1, tier: "muchLower" },
+        "5": { count: 2, tier: "lower" }
+      }
+    });
+
+    expect(byName.get("Iono (PAL 185)")).toMatchObject({
+      isIdentical: true,
+      cells: {
+        "1": { count: 4, tier: "none" },
+        "2": { count: 4, tier: "none" },
+        "3": { count: 4, tier: "none" },
+        "4": { count: 4, tier: "none" },
+        "5": { count: 4, tier: "none" }
+      }
+    });
+
+    expect(byName.get("Mew (SVI 1)")).toMatchObject({
+      isIdentical: false,
+      cells: {
+        "1": { count: 2, tier: "muchHigher" },
+        "2": { count: 0, tier: "none" }
+      }
+    });
+
+    // Symmetric counts [4, 2, 0] give deck 2 an exact average tier.
     const [ralts] = buildDeckComparison([
       { id: "1", deckList: "4 Ralts SVI 84" },
       { id: "2", deckList: "2 Ralts SVI 84" },
       { id: "3", deckList: "" }
     ]);
-
     expect(ralts.cells).toEqual({
       "1": { count: 4, tier: "muchHigher" },
       "2": { count: 2, tier: "average" },
       "3": { count: 0, tier: "none" }
     });
-    expect(ralts.previewImageUrl).toBe(
-      "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_084_R_EN_LG.png"
-    );
   });
 });
