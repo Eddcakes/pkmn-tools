@@ -1,8 +1,3 @@
-import {
-  createBrowserStorage,
-  type KeyValueStorage
-} from "@/stores/reactiveStorage";
-
 import { normalizePokemonSlug } from "./deckArchetype";
 import type { MatchupRecord } from "./matchupRecords";
 
@@ -24,10 +19,6 @@ export type MatchupDeckFilters = Pick<
 
 export type FilterHistoryMode = "replace" | "push";
 
-export interface FilterUpdateOptions {
-  history?: FilterHistoryMode;
-}
-
 export interface MatchupFilterState {
   filters: MatchupRecordFilters;
   hasAnyFilter: boolean;
@@ -37,6 +28,7 @@ export interface MatchupFilterState {
 export interface FilterTransition {
   nextParams: URLSearchParams;
   history: FilterHistoryMode;
+  storedLatestSet?: string;
 }
 
 export interface DeckFilterToggleTransition extends FilterTransition {
@@ -69,14 +61,7 @@ const EMPTY_MATCHUP_FILTERS: MatchupRecordFilters = {
   to: ""
 };
 
-const LATEST_SET_FILTER_STORAGE_KEY = "matchup-records-latest-set-filter";
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function resolveStorage(
-  storage?: KeyValueStorage | null
-): KeyValueStorage | null {
-  return storage === undefined ? createBrowserStorage() : storage;
-}
 
 function normalizeDateFilterValue(value: string | null): string {
   if (!value) {
@@ -182,43 +167,6 @@ function hasAnyDeckFilter(filters: MatchupDeckFilters): boolean {
   );
 }
 
-function readStoredLatestSet(storage?: KeyValueStorage | null): string {
-  const activeStorage = resolveStorage(storage);
-  if (!activeStorage) {
-    return "";
-  }
-
-  try {
-    return normalizeFilterValue(
-      "set",
-      activeStorage.getItem(LATEST_SET_FILTER_STORAGE_KEY)
-    );
-  } catch {
-    return "";
-  }
-}
-
-function writeStoredLatestSet(
-  value: string,
-  storage?: KeyValueStorage | null
-): void {
-  const activeStorage = resolveStorage(storage);
-  if (!activeStorage) {
-    return;
-  }
-
-  try {
-    const normalized = normalizeFilterValue("set", value);
-    if (normalized) {
-      activeStorage.setItem(LATEST_SET_FILTER_STORAGE_KEY, normalized);
-    } else {
-      activeStorage.removeItem(LATEST_SET_FILTER_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors (e.g. private browsing restrictions)
-  }
-}
-
 export function readMatchupFilterState(
   searchParams: Pick<URLSearchParams, "get">
 ): MatchupFilterState {
@@ -235,21 +183,21 @@ export function readMatchupFilterState(
 
 export function restoreStoredLatestSetFilter(
   currentSearchParams: Pick<URLSearchParams, "toString">,
-  storage?: KeyValueStorage | null
+  storedLatestSet: string | null
 ): FilterTransition | null {
   if (currentSearchParams.toString().length > 0) {
     return null;
   }
 
-  const storedLatestSet = readStoredLatestSet(storage);
-  if (!storedLatestSet) {
+  const normalizedSet = normalizeFilterValue("set", storedLatestSet);
+  if (!normalizedSet) {
     return null;
   }
 
   return {
     nextParams: buildSearchParams(currentSearchParams, {
       ...EMPTY_MATCHUP_FILTERS,
-      set: storedLatestSet
+      set: normalizedSet
     }),
     history: "replace"
   };
@@ -258,15 +206,9 @@ export function restoreStoredLatestSetFilter(
 export function applyMatchupFilterChange<K extends keyof MatchupRecordFilters>(
   currentSearchParams: Pick<URLSearchParams, "get" | "toString">,
   key: K,
-  value: string,
-  options?: FilterUpdateOptions,
-  storage?: KeyValueStorage | null
+  value: string
 ): FilterTransition {
   const normalized = normalizeFilterValue(key, value);
-  if (key === "set") {
-    writeStoredLatestSet(normalized, storage);
-  }
-
   const nextFilters: MatchupRecordFilters = {
     ...parseFilters(currentSearchParams),
     [key]: normalized
@@ -274,14 +216,14 @@ export function applyMatchupFilterChange<K extends keyof MatchupRecordFilters>(
 
   return {
     nextParams: buildSearchParams(currentSearchParams, nextFilters),
-    history: options?.history ?? "replace"
+    history: "replace",
+    ...(key === "set" ? { storedLatestSet: normalized } : {})
   };
 }
 
 export function toggleMatchupDeckFilter(
   currentSearchParams: Pick<URLSearchParams, "get" | "toString">,
-  deck: MatchupDeckFilters,
-  options?: FilterUpdateOptions
+  deck: MatchupDeckFilters
 ): DeckFilterToggleTransition {
   const current = parseFilters(currentSearchParams);
   const normalizedDeck: MatchupDeckFilters = {
@@ -297,22 +239,24 @@ export function toggleMatchupDeckFilter(
     )
   };
 
-  const isCurrentlyActive = isDeckFilterEqual(current, normalizedDeck);
+  const hasTargetDeck = hasAnyDeckFilter(normalizedDeck);
+  const isCurrentlyActive =
+    hasTargetDeck && isDeckFilterEqual(current, normalizedDeck);
+  const shouldActivate = hasTargetDeck && !isCurrentlyActive;
   const nextFilters: MatchupRecordFilters = {
     ...current,
-    ...(isCurrentlyActive ? EMPTY_DECK_FILTERS : normalizedDeck)
+    ...(shouldActivate ? normalizedDeck : EMPTY_DECK_FILTERS)
   };
 
   return {
     nextParams: buildSearchParams(currentSearchParams, nextFilters),
-    history: options?.history ?? "push",
-    activated: !isCurrentlyActive
+    history: "push",
+    activated: shouldActivate
   };
 }
 
 export function clearMatchupDeckFilters(
-  currentSearchParams: Pick<URLSearchParams, "get" | "toString">,
-  options?: FilterUpdateOptions
+  currentSearchParams: Pick<URLSearchParams, "get" | "toString">
 ): FilterTransition {
   const nextFilters: MatchupRecordFilters = {
     ...parseFilters(currentSearchParams),
@@ -321,20 +265,17 @@ export function clearMatchupDeckFilters(
 
   return {
     nextParams: buildSearchParams(currentSearchParams, nextFilters),
-    history: options?.history ?? "replace"
+    history: "replace"
   };
 }
 
 export function clearAllMatchupFilters(
-  currentSearchParams: Pick<URLSearchParams, "toString">,
-  options?: FilterUpdateOptions,
-  storage?: KeyValueStorage | null
+  currentSearchParams: Pick<URLSearchParams, "toString">
 ): FilterTransition {
-  writeStoredLatestSet("", storage);
-
   return {
     nextParams: buildSearchParams(currentSearchParams, EMPTY_MATCHUP_FILTERS),
-    history: options?.history ?? "replace"
+    history: "replace",
+    storedLatestSet: ""
   };
 }
 

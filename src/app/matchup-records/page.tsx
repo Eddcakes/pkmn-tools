@@ -40,7 +40,7 @@ function MatchupRecordsPageContent() {
     hasAnyFilter,
     hasAnyDeckFilter,
     setFilter,
-    toggleDeckFilters,
+    toggleDeckFilter,
     clearDeckFilters,
     clearAllFilters
   } = useMatchupRecordFilters();
@@ -134,7 +134,7 @@ function MatchupRecordsPageContent() {
   };
 
   const handleToggleChartCell = (deck: MatchupDeckFilters) => {
-    if (toggleDeckFilters(deck)) {
+    if (toggleDeckFilter(deck)) {
       setShowFilters(true);
     }
   };

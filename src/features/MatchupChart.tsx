@@ -17,7 +17,7 @@ import {
 interface MatchupChartProps {
   records: MatchupRecord[];
   activeDeckFilters: MatchupDeckFilters;
-  onToggleCell?: (deck: MatchupDeckFilters, isCurrentlyActive: boolean) => void;
+  onToggleCell?: (deck: MatchupDeckFilters) => void;
 }
 
 const WIN_RATE_COLORS: Record<WinRateTier, string> = {
@@ -133,9 +133,7 @@ export function MatchupChart({
                   >
                     <button
                       type="button"
-                      onClick={() =>
-                        onToggleCell?.(column.deckFilter, isActive)
-                      }
+                      onClick={() => onToggleCell?.(column.deckFilter)}
                       aria-pressed={isActive}
                       aria-label={`${
                         isActive
@@ -180,9 +178,7 @@ export function MatchupChart({
                   >
                     <button
                       type="button"
-                      onClick={() =>
-                        onToggleCell?.(row.deckFilter, isUserActive)
-                      }
+                      onClick={() => onToggleCell?.(row.deckFilter)}
                       aria-pressed={isUserActive}
                       aria-label={`${
                         isUserActive
@@ -229,9 +225,7 @@ export function MatchupChart({
                         {cell.winRate !== null ? (
                           <button
                             type="button"
-                            onClick={() =>
-                              onToggleCell?.(cell.deckFilter, isActive)
-                            }
+                            onClick={() => onToggleCell?.(cell.deckFilter)}
                             aria-pressed={isActive}
                             aria-label={`${
                               isActive
