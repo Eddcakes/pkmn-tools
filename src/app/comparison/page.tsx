@@ -294,16 +294,7 @@ Energy: 11
         submitLabel="Save Deck"
         submittingLabel="Saving..."
         showDeckList={false}
-        initialDraft={
-          activeDeck
-            ? {
-                label: activeDeck.label,
-                deckList: activeDeck.deckList,
-                primaryPokemon: activeDeck.primaryPokemon,
-                secondaryPokemon: activeDeck.secondaryPokemon
-              }
-            : undefined
-        }
+        initialDraft={activeDeck}
         onSubmit={async (data) => {
           await saveDeck(data);
         }}

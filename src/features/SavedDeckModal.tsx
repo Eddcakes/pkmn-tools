@@ -2,6 +2,7 @@
 
 import { type SubmitEvent, useId, useState } from "react";
 
+import { Alert } from "@/components/Alert";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
 import { ModalFooter } from "@/components/ModalFooter";
@@ -107,12 +108,13 @@ export function SavedDeckModal({
       title={title}
       maxWidth={showDeckList ? "lg" : "md"}
     >
-      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-md">
-            <p className="text-red-800 text-sm">{error}</p>
-          </div>
-        )}
+      <form
+        id={formId}
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-4"
+      >
+        {error && <Alert intent="error">{error}</Alert>}
 
         <div>
           <label

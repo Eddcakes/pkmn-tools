@@ -229,16 +229,7 @@ export default function SavedDecksPage() {
         title="Edit Deck"
         submitLabel="Update Deck"
         submittingLabel="Updating..."
-        initialDraft={
-          editingDeck
-            ? {
-                label: editingDeck.label,
-                deckList: editingDeck.deckList,
-                primaryPokemon: editingDeck.primaryPokemon,
-                secondaryPokemon: editingDeck.secondaryPokemon ?? ""
-              }
-            : undefined
-        }
+        initialDraft={editingDeck ?? undefined}
         onSubmit={async (data) => {
           if (!editingDeck) return;
           const updated = await updateDeck(editingDeck.id, data);
