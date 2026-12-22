@@ -5,87 +5,83 @@ import { useState } from "react";
 
 import { Alert } from "@/components/Alert";
 import { Button } from "@/components/Button";
-import { ButtonGroup, type ButtonGroupOption } from "@/components/ButtonGroup";
 import { Card } from "@/components/Card";
 import { IconButton } from "@/components/IconButton";
 import { CogIcon } from "@/components/Icons";
-import { PkmnSelector } from "@/components/PkmnSelector";
-import { Select, type SelectOption } from "@/components/Select";
+import type { SelectOption } from "@/components/Select";
+import { MatchupRecordFields } from "@/features/MatchupRecordFields";
+import type { MatchupPokemonGroups } from "@/utils/deckArchetype";
 import {
   type CreateMatchupRecordInput,
-  type MatchupSettings,
-  updateRecentPokemonSettings,
+  type MatchupRecord,
+  type MatchupRecordDraft,
   validateMatchupRecordDraft
-} from "@/stores/userPersistence";
-import type { MatchupPokemonGroups } from "@/utils/deckArchetype";
-import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
-
-const RESULT_BUTTON_OPTIONS: ButtonGroupOption<MatchupResult>[] = [
-  { value: "win", label: "W", ariaLabel: "Win" },
-  { value: "loss", label: "L", ariaLabel: "Loss" },
-  { value: "tie", label: "T", ariaLabel: "Tie" }
-];
+} from "@/utils/matchupRecords";
 
 interface AddMatchupRecordFormProps {
-  settings: MatchupSettings;
+  defaultFormat?: string;
+  defaultSet?: string;
   pokemonGroups: MatchupPokemonGroups;
   formatOptions: SelectOption[];
   latestSetOptions: SelectOption[];
   onSaveRecord: (input: CreateMatchupRecordInput) => Promise<MatchupRecord>;
-  onSaveSettings: (settings: MatchupSettings) => Promise<void>;
   onOpenSettings: () => void;
   onRecordSaved: () => void;
 }
 
+type AddMatchupRecordDraft = Omit<MatchupRecordDraft, "format" | "latestSet">;
+
+const INITIAL_DRAFT: AddMatchupRecordDraft = {
+  userPrimaryPokemon: "",
+  userSecondaryPokemon: "",
+  opponentPrimaryPokemon: "",
+  opponentSecondaryPokemon: "",
+  result: "",
+  notes: ""
+};
+
 export function AddMatchupRecordForm({
-  settings,
+  defaultFormat = "",
+  defaultSet = "",
   pokemonGroups,
   formatOptions,
   latestSetOptions,
   onSaveRecord,
-  onSaveSettings,
   onOpenSettings,
   onRecordSaved
 }: AddMatchupRecordFormProps) {
-  const [userPrimaryPokemon, setUserPrimaryPokemon] = useState("");
-  const [userSecondaryPokemon, setUserSecondaryPokemon] = useState("");
-  const [opponentPrimaryPokemon, setOpponentPrimaryPokemon] = useState("");
-  const [opponentSecondaryPokemon, setOpponentSecondaryPokemon] = useState("");
-  const [result, setResult] = useState<MatchupResult | "">("");
-  const [formatOverrideValue, setFormatOverrideValue] = useState<string | null>(
+  const [draft, setDraft] = useState<AddMatchupRecordDraft>(INITIAL_DRAFT);
+  const [formatOverride, setFormatOverride] = useState<string | null>(null);
+  const [latestSetOverride, setLatestSetOverride] = useState<string | null>(
     null
   );
-  const [latestSetOverrideValue, setLatestSetOverrideValue] = useState<
-    string | null
-  >(null);
-  const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const selectedFormatValue =
-    formatOverrideValue === null
-      ? (settings.defaultFormat ?? "")
-      : formatOverrideValue;
-  const selectedLatestSetValue =
-    latestSetOverrideValue === null
-      ? (settings.defaultSet ?? "")
-      : latestSetOverrideValue;
+  const effectiveDraft: MatchupRecordDraft = {
+    ...draft,
+    format: formatOverride === null ? defaultFormat : formatOverride,
+    latestSet: latestSetOverride === null ? defaultSet : latestSetOverride
+  };
+
+  const handleFieldChange = (patch: Partial<MatchupRecordDraft>) => {
+    const { format, latestSet, ...rest } = patch;
+    if (format !== undefined) {
+      setFormatOverride(format);
+    }
+    if (latestSet !== undefined) {
+      setLatestSetOverride(latestSet);
+    }
+    if (Object.keys(rest).length > 0) {
+      setDraft((current) => ({ ...current, ...rest }));
+    }
+  };
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const validation = validateMatchupRecordDraft({
-      userPrimaryPokemon,
-      userSecondaryPokemon,
-      opponentPrimaryPokemon,
-      opponentSecondaryPokemon,
-      result,
-      format: selectedFormatValue,
-      latestSet: selectedLatestSetValue,
-      notes
-    });
-
+    const validation = validateMatchupRecordDraft(effectiveDraft);
     if (!validation.ok) {
       setError(validation.error);
       return;
@@ -98,24 +94,13 @@ export function AddMatchupRecordForm({
     try {
       await onSaveRecord(validation.data);
 
-      const settingsWithRecentPokemon = updateRecentPokemonSettings(settings, {
-        userPrimary: validation.data.userPrimaryPokemon,
-        userSecondary: validation.data.userSecondaryPokemon,
-        opponentPrimary: validation.data.opponentPrimaryPokemon,
-        opponentSecondary: validation.data.opponentSecondaryPokemon
-      });
-      try {
-        await onSaveSettings(settingsWithRecentPokemon);
-      } catch (settingsError) {
-        console.error("Failed to save recent Pokemon settings:", settingsError);
-      }
-
-      setOpponentPrimaryPokemon("");
-      setOpponentSecondaryPokemon("");
-      setResult("");
-      setFormatOverrideValue(null);
-      setLatestSetOverrideValue(null);
-      setNotes("");
+      setDraft((current) => ({
+        ...INITIAL_DRAFT,
+        userPrimaryPokemon: current.userPrimaryPokemon,
+        userSecondaryPokemon: current.userSecondaryPokemon
+      }));
+      setFormatOverride(null);
+      setLatestSetOverride(null);
 
       onRecordSaved();
 
@@ -143,127 +128,16 @@ export function AddMatchupRecordForm({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid gap-2">
-          <p className="block text-sm font-medium text-gray-700">Your Deck</p>
-          <PkmnSelector
-            id="user-primary-pokemon"
-            name="userPrimaryPokemon"
-            value={userPrimaryPokemon}
-            onChange={setUserPrimaryPokemon}
-            groups={pokemonGroups.userPrimary}
-            label="Primary Pokemon"
-            hideLabel
-            placeholder="Choose primary Pokemon..."
-            disabled={saving}
-            required
-          />
-
-          <PkmnSelector
-            id="user-secondary-pokemon"
-            name="userSecondaryPokemon"
-            value={userSecondaryPokemon}
-            onChange={setUserSecondaryPokemon}
-            groups={pokemonGroups.userSecondary}
-            label="Secondary Pokemon (Optional)"
-            hideLabel
-            placeholder="Choose secondary Pokemon..."
-            disabled={saving}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <p className="block text-sm font-medium text-gray-700">
-            Opponent Deck
-          </p>
-          <PkmnSelector
-            id="opponent-primary-pokemon"
-            name="opponentPrimaryPokemon"
-            value={opponentPrimaryPokemon}
-            onChange={setOpponentPrimaryPokemon}
-            groups={pokemonGroups.opponentPrimary}
-            label="Primary Pokemon"
-            hideLabel
-            placeholder="Choose primary Pokemon..."
-            disabled={saving}
-            required
-          />
-
-          <PkmnSelector
-            id="opponent-secondary-pokemon"
-            name="opponentSecondaryPokemon"
-            value={opponentSecondaryPokemon}
-            onChange={setOpponentSecondaryPokemon}
-            groups={pokemonGroups.opponentSecondary}
-            label="Secondary Pokemon (Optional)"
-            hideLabel
-            placeholder="Choose secondary Pokemon..."
-            disabled={saving}
-          />
-        </div>
-
-        <div>
-          <p
-            id="result-label"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Result
-          </p>
-          <ButtonGroup
-            id="result"
-            name="result"
-            ariaLabelledBy="result-label"
-            ariaLabel="Match result"
-            className="mt-2"
-            value={result}
-            onChange={setResult}
-            options={RESULT_BUTTON_OPTIONS}
-            disabled={saving}
-          />
-        </div>
-
-        <div>
-          <Select
-            id="format"
-            label="Format (Optional)"
-            value={selectedFormatValue}
-            onChange={setFormatOverrideValue}
-            options={formatOptions}
-            placeholder="Select format..."
-            disabled={saving}
-            description="The default format can be set in settings."
-          />
-        </div>
-
-        <div>
-          <Select
-            id="latest-set"
-            label="Latest Set"
-            value={selectedLatestSetValue}
-            onChange={setLatestSetOverrideValue}
-            options={latestSetOptions}
-            placeholder="Select latest set..."
-            disabled={saving}
-            description="The default latest set can be set in settings."
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="notes"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Notes (Optional)
-          </label>
-          <textarea
-            id="notes"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Add any notes about the match..."
-            disabled={saving}
-            rows={4}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
-          />
-        </div>
+        <MatchupRecordFields
+          idPrefix="add"
+          draft={effectiveDraft}
+          onChange={handleFieldChange}
+          pokemonGroups={pokemonGroups}
+          formatOptions={formatOptions}
+          latestSetOptions={latestSetOptions}
+          disabled={saving}
+          showDefaultDescriptions
+        />
 
         <Button type="submit" disabled={saving} className="w-full">
           {saving ? "Saving..." : "Save Record"}

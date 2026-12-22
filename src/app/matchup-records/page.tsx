@@ -15,6 +15,7 @@ import {
   useMatchupRecords,
   useMatchupSettings
 } from "@/hooks/useUserPersistence";
+import { saveMatchupRecordWithRecents } from "@/stores/userPersistence";
 import {
   buildPokemonGroups,
   type MatchupPokemonGroups
@@ -23,7 +24,10 @@ import {
   filterMatchupRecords,
   type MatchupDeckFilters
 } from "@/utils/matchupRecordFilters";
-import type { MatchupRecord } from "@/utils/matchupRecords";
+import type {
+  CreateMatchupRecordInput,
+  MatchupRecord
+} from "@/utils/matchupRecords";
 
 function MatchupRecordsPageContent() {
   const {
@@ -34,7 +38,7 @@ function MatchupRecordsPageContent() {
     isLoading: isRecordsLoading
   } = useMatchupRecords();
   const { settings, saveSettings } = useMatchupSettings();
-  const { formats, latestSets } = useMatchupCatalog();
+  const { formatOptions, latestSetOptions } = useMatchupCatalog();
   const {
     filters,
     hasAnyFilter,
@@ -67,24 +71,6 @@ function MatchupRecordsPageContent() {
     }
   };
 
-  const formatOptions = useMemo(
-    () =>
-      formats.map((formatOption) => ({
-        value: formatOption,
-        label: formatOption
-      })),
-    [formats]
-  );
-
-  const latestSetOptions = useMemo(
-    () =>
-      latestSets.map((setOption) => ({
-        value: setOption,
-        label: setOption
-      })),
-    [latestSets]
-  );
-
   const pokemonGroups = useMemo<MatchupPokemonGroups>(
     () => ({
       userPrimary: buildPokemonGroups(settings.recentUserPrimary),
@@ -104,6 +90,14 @@ function MatchupRecordsPageContent() {
     () => filterMatchupRecords(records, filters),
     [records, filters]
   );
+
+  const handleSaveRecord = (input: CreateMatchupRecordInput) =>
+    saveMatchupRecordWithRecents({
+      input,
+      settings,
+      saveRecord,
+      saveSettings
+    });
 
   const handleRecordSaved = () => {
     setShowAddRecordForm(false);
@@ -170,12 +164,12 @@ function MatchupRecordsPageContent() {
           className={`lg:col-span-1 ${showAddRecordForm ? "block" : "hidden"} lg:block`}
         >
           <AddMatchupRecordForm
-            settings={settings}
+            defaultFormat={settings.defaultFormat}
+            defaultSet={settings.defaultSet}
             pokemonGroups={pokemonGroups}
             formatOptions={formatOptions}
             latestSetOptions={latestSetOptions}
-            onSaveRecord={saveRecord}
-            onSaveSettings={saveSettings}
+            onSaveRecord={handleSaveRecord}
             onOpenSettings={() => setSettingsModalOpen(true)}
             onRecordSaved={handleRecordSaved}
           />
@@ -221,6 +215,8 @@ function MatchupRecordsPageContent() {
         isOpen={settingsModalOpen}
         onClose={() => setSettingsModalOpen(false)}
         settings={settings}
+        formatOptions={formatOptions}
+        latestSetOptions={latestSetOptions}
         onSaveSettings={saveSettings}
       />
 
@@ -238,12 +234,9 @@ function MatchupRecordsPageContent() {
         }}
         onUpdated={handleEditUpdated}
         record={recordToEdit}
-        userPrimaryGroups={pokemonGroups.userPrimary}
-        userSecondaryGroups={pokemonGroups.userSecondary}
-        opponentPrimaryGroups={pokemonGroups.opponentPrimary}
-        opponentSecondaryGroups={pokemonGroups.opponentSecondary}
-        formatOptions={formats}
-        latestSetOptions={latestSets}
+        pokemonGroups={pokemonGroups}
+        formatOptions={formatOptions}
+        latestSetOptions={latestSetOptions}
         onUpdateRecord={updateRecord}
         onDeleteRecord={handleDelete}
       />

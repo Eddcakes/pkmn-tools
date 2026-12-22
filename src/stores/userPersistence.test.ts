@@ -10,8 +10,8 @@ import {
   RECONNECTING_ERROR,
   resolveDualSourceView,
   runDualSourceWrite,
+  saveMatchupRecordWithRecents,
   updateRecentPokemonSettings,
-  validateMatchupRecordDraft,
   validateSavedDeckDraft
 } from "@/stores/userPersistence";
 
@@ -246,36 +246,12 @@ describe("userPersistence", () => {
   });
 
   describe("normalization & draft validation", () => {
-    it("uppercases latestSet across guest records and draft validation", () => {
+    it("uppercases latestSet on guest records and updates recent Pokemon non-fatally on save", async () => {
       const storage = createMemoryStorage();
       const persistence = createUserPersistence({
         storage,
         now: () => "2026-09-01T12:00:00.000Z",
         generateId: () => "rec-1"
-      });
-
-      const draft = validateMatchupRecordDraft({
-        userPrimaryPokemon: "Raging Bolt",
-        userSecondaryPokemon: "",
-        opponentPrimaryPokemon: "Charizard",
-        opponentSecondaryPokemon: "",
-        result: "win",
-        format: " H-on ",
-        latestSet: " pbl ",
-        notes: "  "
-      });
-      expect(draft).toEqual({
-        ok: true,
-        data: {
-          userPrimaryPokemon: "raging-bolt",
-          userSecondaryPokemon: undefined,
-          opponentPrimaryPokemon: "charizard",
-          opponentSecondaryPokemon: undefined,
-          result: "win",
-          format: "H-on",
-          latestSet: "PBL",
-          notes: undefined
-        }
       });
 
       const created = persistence.records.create({
@@ -291,6 +267,29 @@ describe("userPersistence", () => {
         latestSet: " jtg "
       });
       expect(updated?.latestSet).toBe("JTG");
+
+      const consoleErrorSpy = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const saveSettings = vi.fn().mockRejectedValue(new Error("offline"));
+      const saved = await saveMatchupRecordWithRecents({
+        input: {
+          userPrimaryPokemon: "mew",
+          opponentPrimaryPokemon: "dragapult",
+          result: "win"
+        },
+        settings: DEFAULT_MATCHUP_SETTINGS,
+        saveRecord: async (input) => persistence.records.create(input),
+        saveSettings
+      });
+      expect(saved.userPrimaryPokemon).toBe("mew");
+      expect(saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recentUserPrimary: ["mew"],
+          recentOpponentPrimary: ["dragapult"]
+        })
+      );
+      consoleErrorSpy.mockRestore();
 
       expect(
         validateSavedDeckDraft({

@@ -1,5 +1,5 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
-import { Fragment, type MouseEvent, useId, useMemo, useState } from "react";
+import { type MouseEvent, useId, useMemo, useState } from "react";
 
 import { CheckIcon, ChevronIcon, CrossIcon } from "./Icons";
 
@@ -8,23 +8,36 @@ export interface SelectOption {
   label: string;
 }
 
-export interface SelectGroup {
-  label: string;
-  options: SelectOption[];
-}
-
 interface SelectProps {
   id?: string;
   label?: string;
   description?: string;
   value: string;
   onChange: (value: string) => void;
-  options?: SelectOption[];
-  groups?: SelectGroup[];
+  options: SelectOption[];
   placeholder?: string;
   disabled?: boolean;
   required?: boolean;
   className?: string;
+}
+
+function resolveSelectState(value: string, options: SelectOption[]) {
+  if (!value) {
+    return { value: "", options };
+  }
+
+  const matched = options.find(
+    (option) => option.value.toLowerCase() === value.toLowerCase()
+  );
+  if (matched) {
+    return { value: matched.value, options };
+  }
+
+  // Keep retired or still-loading values visible and clearable
+  return {
+    value,
+    options: [{ value, label: value }, ...options]
+  };
 }
 
 export function Select({
@@ -34,7 +47,6 @@ export function Select({
   value,
   onChange,
   options,
-  groups,
   placeholder = "Select an option...",
   disabled = false,
   required = false,
@@ -45,49 +57,11 @@ export function Select({
   const selectId = id ?? generatedId;
   const descriptionId = description ? `${selectId}-description` : undefined;
 
-  const renderedGroups = useMemo(() => {
-    if (groups?.length) {
-      const seenValues = new Set<string>();
-      const labelCounts = new Map<string, number>();
-
-      return groups
-        .map((group) => {
-          const filteredOptions = group.options.filter((option) => {
-            if (seenValues.has(option.value)) {
-              return false;
-            }
-
-            seenValues.add(option.value);
-            return true;
-          });
-          const count = (labelCounts.get(group.label) ?? 0) + 1;
-          labelCounts.set(group.label, count);
-
-          return {
-            key: count === 1 ? group.label : `${group.label}-${count}`,
-            label: group.label,
-            options: filteredOptions
-          };
-        })
-        .filter((group) => group.options.length > 0);
-    }
-
-    return [
-      {
-        key: "options",
-        label: "",
-        options: options ?? []
-      }
-    ];
-  }, [groups, options]);
-
-  const flattenedItems = useMemo(
-    () => renderedGroups.flatMap((group) => group.options),
-    [renderedGroups]
+  const resolved = useMemo(
+    () => resolveSelectState(value, options),
+    [value, options]
   );
-
-  const isGrouped = Boolean(groups?.length);
-  const hasValue = value.trim().length > 0;
+  const hasValue = resolved.value.trim().length > 0;
 
   const handleClear = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -109,8 +83,8 @@ export function Select({
       <div className="relative">
         <BaseSelect.Root
           id={selectId}
-          value={value || null}
-          items={flattenedItems}
+          value={resolved.value || null}
+          items={resolved.options}
           onValueChange={(nextValue) =>
             onChange((nextValue as string | null) ?? "")
           }
@@ -158,50 +132,19 @@ export function Select({
             >
               <BaseSelect.Popup className="w-(--anchor-width) max-w-(--available-width) rounded-md border border-gray-300 bg-white text-gray-900 shadow-lg">
                 <BaseSelect.List className="max-h-(--available-height) overflow-auto py-1 outline-none">
-                  {renderedGroups.map((group, groupIndex) => (
-                    <Fragment key={group.key}>
-                      {isGrouped ? (
-                        <BaseSelect.Group className="block">
-                          <BaseSelect.GroupLabel className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            {group.label}
-                          </BaseSelect.GroupLabel>
-
-                          {group.options.map((option) => (
-                            <BaseSelect.Item
-                              key={option.value}
-                              value={option.value}
-                              className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 px-3 py-2 text-sm outline-none transition-colors data-highlighted:bg-blue-50 data-highlighted:text-blue-900 data-selected:bg-blue-100 data-selected:font-medium"
-                            >
-                              <BaseSelect.ItemIndicator className="col-start-1 text-blue-700">
-                                <CheckIcon />
-                              </BaseSelect.ItemIndicator>
-                              <BaseSelect.ItemText className="col-start-2">
-                                {option.label}
-                              </BaseSelect.ItemText>
-                            </BaseSelect.Item>
-                          ))}
-                        </BaseSelect.Group>
-                      ) : (
-                        group.options.map((option) => (
-                          <BaseSelect.Item
-                            key={option.value}
-                            value={option.value}
-                            className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 px-3 py-2 text-sm outline-none transition-colors data-highlighted:bg-blue-50 data-highlighted:text-blue-900 data-selected:bg-blue-100 data-selected:font-medium"
-                          >
-                            <BaseSelect.ItemIndicator className="col-start-1 text-blue-700">
-                              <CheckIcon />
-                            </BaseSelect.ItemIndicator>
-                            <BaseSelect.ItemText className="col-start-2">
-                              {option.label}
-                            </BaseSelect.ItemText>
-                          </BaseSelect.Item>
-                        ))
-                      )}
-
-                      {isGrouped && groupIndex < renderedGroups.length - 1 && (
-                        <BaseSelect.Separator className="mx-3 my-1 h-px bg-gray-200" />
-                      )}
-                    </Fragment>
+                  {resolved.options.map((option) => (
+                    <BaseSelect.Item
+                      key={option.value}
+                      value={option.value}
+                      className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-2 px-3 py-2 text-sm outline-none transition-colors data-highlighted:bg-blue-50 data-highlighted:text-blue-900 data-selected:bg-blue-100 data-selected:font-medium"
+                    >
+                      <BaseSelect.ItemIndicator className="col-start-1 text-blue-700">
+                        <CheckIcon />
+                      </BaseSelect.ItemIndicator>
+                      <BaseSelect.ItemText className="col-start-2">
+                        {option.label}
+                      </BaseSelect.ItemText>
+                    </BaseSelect.Item>
                   ))}
                 </BaseSelect.List>
               </BaseSelect.Popup>

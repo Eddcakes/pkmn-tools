@@ -1,34 +1,26 @@
 import { type SubmitEvent, useId, useState } from "react";
 
+import { Button } from "@/components/Button";
+import { Modal } from "@/components/Modal";
+import { ModalFooter } from "@/components/ModalFooter";
+import type { SelectOption } from "@/components/Select";
+import { MatchupRecordFields } from "@/features/MatchupRecordFields";
+import type { MatchupPokemonGroups } from "@/utils/deckArchetype";
 import {
+  type MatchupRecord,
+  type MatchupRecordDraft,
   type UpdateMatchupRecordInput,
   validateMatchupRecordDraft
-} from "@/stores/userPersistence";
-import type { PokemonOptionGroup } from "@/utils/deckArchetype";
-
-import { Button } from "../components/Button";
-import { ButtonGroup } from "../components/ButtonGroup";
-import { Modal } from "../components/Modal";
-import { ModalFooter } from "../components/ModalFooter";
-import { PkmnSelector } from "../components/PkmnSelector";
-import { Select } from "../components/Select";
-import {
-  MATCHUP_RESULT_OPTIONS,
-  type MatchupRecord,
-  type MatchupResult
-} from "../utils/matchupRecords";
+} from "@/utils/matchupRecords";
 
 interface EditMatchupRecordModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdated: () => void;
   record: MatchupRecord | null;
-  userPrimaryGroups: PokemonOptionGroup[];
-  userSecondaryGroups: PokemonOptionGroup[];
-  opponentPrimaryGroups: PokemonOptionGroup[];
-  opponentSecondaryGroups: PokemonOptionGroup[];
-  formatOptions: string[];
-  latestSetOptions: string[];
+  pokemonGroups: MatchupPokemonGroups;
+  formatOptions: SelectOption[];
+  latestSetOptions: SelectOption[];
   onUpdateRecord: (
     id: string,
     updates: UpdateMatchupRecordInput
@@ -36,60 +28,49 @@ interface EditMatchupRecordModalProps {
   onDeleteRecord?: (id: string) => Promise<boolean>;
 }
 
+function createDraftFromRecord(
+  record: MatchupRecord | null
+): MatchupRecordDraft {
+  return {
+    userPrimaryPokemon: record?.userPrimaryPokemon ?? "",
+    userSecondaryPokemon: record?.userSecondaryPokemon ?? "",
+    opponentPrimaryPokemon: record?.opponentPrimaryPokemon ?? "",
+    opponentSecondaryPokemon: record?.opponentSecondaryPokemon ?? "",
+    result: record?.result ?? "",
+    format: record?.format ?? "",
+    latestSet: record?.latestSet ?? "",
+    notes: record?.notes ?? ""
+  };
+}
+
 export function EditMatchupRecordModal({
   isOpen,
   onClose,
   onUpdated,
   record,
-  userPrimaryGroups,
-  userSecondaryGroups,
-  opponentPrimaryGroups,
-  opponentSecondaryGroups,
+  pokemonGroups,
   formatOptions,
   latestSetOptions,
   onUpdateRecord,
   onDeleteRecord
 }: EditMatchupRecordModalProps) {
   const formId = useId();
-  const [userPrimaryPokemon, setUserPrimaryPokemon] = useState(
-    () => record?.userPrimaryPokemon ?? ""
+  const [draft, setDraft] = useState<MatchupRecordDraft>(() =>
+    createDraftFromRecord(record)
   );
-  const [userSecondaryPokemon, setUserSecondaryPokemon] = useState(
-    () => record?.userSecondaryPokemon ?? ""
-  );
-  const [opponentPrimaryPokemon, setOpponentPrimaryPokemon] = useState(
-    () => record?.opponentPrimaryPokemon ?? ""
-  );
-  const [opponentSecondaryPokemon, setOpponentSecondaryPokemon] = useState(
-    () => record?.opponentSecondaryPokemon ?? ""
-  );
-  const [result, setResult] = useState<MatchupResult | "">(
-    () => record?.result ?? ""
-  );
-  const [formatValue, setFormatValue] = useState(() => record?.format ?? "");
-  const [latestSetValue, setLatestSetValue] = useState(
-    () => record?.latestSet ?? ""
-  );
-  const [notes, setNotes] = useState(() => record?.notes || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState("");
+
+  const handleFieldChange = (patch: Partial<MatchupRecordDraft>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+  };
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!record) return;
 
-    const validation = validateMatchupRecordDraft({
-      userPrimaryPokemon,
-      userSecondaryPokemon,
-      opponentPrimaryPokemon,
-      opponentSecondaryPokemon,
-      result,
-      format: formatValue,
-      latestSet: latestSetValue,
-      notes
-    });
-
+    const validation = validateMatchupRecordDraft(draft);
     if (!validation.ok) {
       setError(validation.error);
       return;
@@ -164,129 +145,15 @@ export function EditMatchupRecordModal({
           </div>
         )}
 
-        <div className="grid gap-2">
-          <p className="block text-sm font-medium text-gray-700">Your Deck</p>
-          <PkmnSelector
-            id="edit-user-primary-pokemon"
-            name="editUserPrimaryPokemon"
-            value={userPrimaryPokemon}
-            onChange={setUserPrimaryPokemon}
-            groups={userPrimaryGroups}
-            label="Primary Pokemon"
-            hideLabel
-            placeholder="Choose primary Pokemon..."
-            disabled={isSubmitting}
-            required
-          />
-          <PkmnSelector
-            id="edit-user-secondary-pokemon"
-            name="editUserSecondaryPokemon"
-            value={userSecondaryPokemon}
-            onChange={setUserSecondaryPokemon}
-            groups={userSecondaryGroups}
-            label="Secondary Pokemon (Optional)"
-            hideLabel
-            placeholder="Choose secondary Pokemon..."
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <p className="block text-sm font-medium text-gray-700">
-            Opponent Deck
-          </p>
-          <PkmnSelector
-            id="edit-opponent-primary-pokemon"
-            name="editOpponentPrimaryPokemon"
-            value={opponentPrimaryPokemon}
-            onChange={setOpponentPrimaryPokemon}
-            groups={opponentPrimaryGroups}
-            label="Primary Pokemon"
-            hideLabel
-            placeholder="Choose primary Pokemon..."
-            disabled={isSubmitting}
-            required
-          />
-          <PkmnSelector
-            id="edit-opponent-secondary-pokemon"
-            name="editOpponentSecondaryPokemon"
-            value={opponentSecondaryPokemon}
-            onChange={setOpponentSecondaryPokemon}
-            groups={opponentSecondaryGroups}
-            label="Secondary Pokemon (Optional)"
-            hideLabel
-            placeholder="Choose secondary Pokemon..."
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <p
-            id="edit-result-label"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Result
-          </p>
-          <ButtonGroup
-            id="edit-result"
-            name="editResult"
-            ariaLabelledBy="edit-result-label"
-            ariaLabel="Match result"
-            className="mt-2"
-            value={result}
-            onChange={setResult}
-            options={MATCHUP_RESULT_OPTIONS}
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <Select
-            id="edit-format"
-            label="Format (Optional)"
-            value={formatValue}
-            onChange={setFormatValue}
-            options={formatOptions.map((formatOption) => ({
-              value: formatOption,
-              label: formatOption
-            }))}
-            placeholder="Select format..."
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <Select
-            id="edit-latest-set"
-            label="Latest Set"
-            value={latestSetValue}
-            onChange={setLatestSetValue}
-            options={latestSetOptions.map((setOption) => ({
-              value: setOption,
-              label: setOption
-            }))}
-            placeholder="Select latest set..."
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="edit-notes"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Notes (Optional)
-          </label>
-          <textarea
-            id="edit-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Add any notes about the match..."
-            disabled={isSubmitting}
-            rows={4}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-50"
-          />
-        </div>
+        <MatchupRecordFields
+          idPrefix="edit"
+          draft={draft}
+          onChange={handleFieldChange}
+          pokemonGroups={pokemonGroups}
+          formatOptions={formatOptions}
+          latestSetOptions={latestSetOptions}
+          disabled={isSubmitting || isDeleting}
+        />
       </form>
 
       <ModalFooter>
@@ -310,13 +177,7 @@ export function EditMatchupRecordModal({
           <Button
             type="submit"
             form={formId}
-            disabled={
-              isSubmitting ||
-              isDeleting ||
-              !userPrimaryPokemon.trim() ||
-              !opponentPrimaryPokemon.trim() ||
-              !result
-            }
+            disabled={isSubmitting || isDeleting}
           >
             {isSubmitting ? "Updating..." : "Update Record"}
           </Button>

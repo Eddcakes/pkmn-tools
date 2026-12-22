@@ -1,12 +1,16 @@
 import { normalizePokemonSlug } from "@/utils/deckArchetype";
-import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
+import {
+  type CreateMatchupRecordInput,
+  type MatchupRecord,
+  type MatchupResult,
+  normalizeMatchupSet,
+  type UpdateMatchupRecordInput
+} from "@/utils/matchupRecords";
 
 import {
   createReactiveValueStore,
   type KeyValueStorage
 } from "./reactiveStorage";
-
-export type { MatchupRecord, MatchupResult };
 
 export const RECONNECTING_ERROR =
   "Still reconnecting to your account. Please try again.";
@@ -22,30 +26,6 @@ export const CLOUD_CACHE_SETTINGS_KEY = "pokemon-cloud-cache-settings";
 const MAX_RECENT_POKEMON = 5;
 export const EMPTY_RECORDS: MatchupRecord[] = [];
 export const EMPTY_SAVED_DECKS: SavedDeck[] = [];
-
-export interface CreateMatchupRecordInput {
-  result: MatchupResult;
-  userPrimaryPokemon: string;
-  userSecondaryPokemon?: string;
-  opponentPrimaryPokemon: string;
-  opponentSecondaryPokemon?: string;
-  format?: string;
-  latestSet?: string;
-  notes?: string;
-}
-
-export type UpdateMatchupRecordInput = Partial<CreateMatchupRecordInput>;
-
-export interface MatchupRecordDraft {
-  userPrimaryPokemon: string;
-  userSecondaryPokemon: string;
-  opponentPrimaryPokemon: string;
-  opponentSecondaryPokemon: string;
-  result: MatchupResult | "";
-  format: string;
-  latestSet: string;
-  notes: string;
-}
 
 export interface SavedDeck {
   id: string;
@@ -200,10 +180,6 @@ function normalizeUnknownSlug(value: unknown): string | undefined {
   return typeof value === "string" ? normalizePokemonSlug(value) : undefined;
 }
 
-function normalizeSet(value?: unknown): string | undefined {
-  return normalizeOptionalString(value)?.toUpperCase();
-}
-
 function isValidResult(value: unknown): value is MatchupResult {
   return value === "win" || value === "loss" || value === "tie";
 }
@@ -234,71 +210,6 @@ function normalizeSortedList<T>(
     .map(normalizeItem)
     .filter((item): item is T => item !== null)
     .toSorted(compare);
-}
-
-export function validateMatchupRecordDraft(
-  draft: MatchupRecordDraft
-): { ok: true; data: CreateMatchupRecordInput } | { ok: false; error: string } {
-  const userPrimary = normalizePokemonSlug(draft.userPrimaryPokemon);
-  if (!userPrimary) {
-    return {
-      ok: false,
-      error: "Please select a primary Pokemon for your deck"
-    };
-  }
-
-  const userSecondary = normalizePokemonSlug(draft.userSecondaryPokemon);
-  if (draft.userSecondaryPokemon.trim() && !userSecondary) {
-    return {
-      ok: false,
-      error: "Please select a valid secondary Pokemon for your deck"
-    };
-  }
-
-  const opponentPrimary = normalizePokemonSlug(draft.opponentPrimaryPokemon);
-  if (!opponentPrimary) {
-    return {
-      ok: false,
-      error: "Please select a primary Pokemon for the opponent deck"
-    };
-  }
-
-  const opponentSecondary = normalizePokemonSlug(
-    draft.opponentSecondaryPokemon
-  );
-  if (draft.opponentSecondaryPokemon.trim() && !opponentSecondary) {
-    return {
-      ok: false,
-      error: "Please select a valid secondary Pokemon for the opponent deck"
-    };
-  }
-
-  if (!draft.result) {
-    return { ok: false, error: "Please select match result" };
-  }
-
-  const format = normalizeOptionalString(draft.format);
-  const latestSet = normalizeSet(draft.latestSet);
-  if (format && !latestSet) {
-    return {
-      ok: false,
-      error: "Please select latest set when format is selected"
-    };
-  }
-
-  return {
-    ok: true,
-    data: {
-      userPrimaryPokemon: userPrimary,
-      userSecondaryPokemon: userSecondary,
-      opponentPrimaryPokemon: opponentPrimary,
-      opponentSecondaryPokemon: opponentSecondary,
-      result: draft.result,
-      format,
-      latestSet,
-      notes: normalizeOptionalString(draft.notes)
-    }
-  };
 }
 
 export function validateSavedDeckDraft(
@@ -354,7 +265,7 @@ export function normalizeMatchupRecord(raw: unknown): MatchupRecord | null {
     c.opponentSecondaryPokemon
   );
   const format = normalizeOptionalString(c.format);
-  const latestSet = normalizeSet(c.latestSet);
+  const latestSet = normalizeMatchupSet(c.latestSet);
   const notes = normalizeOptionalString(c.notes);
 
   return {
@@ -460,7 +371,7 @@ export function normalizeMatchupSettings(raw: unknown): MatchupSettings {
   const c = raw as Record<string, unknown>;
   return {
     defaultFormat: normalizeOptionalString(c.defaultFormat),
-    defaultSet: normalizeSet(c.defaultSet),
+    defaultSet: normalizeMatchupSet(c.defaultSet),
     recentUserPrimary: normalizeRecentPokemonList(c.recentUserPrimary),
     recentUserSecondary: normalizeRecentPokemonList(c.recentUserSecondary),
     recentOpponentPrimary: normalizeRecentPokemonList(c.recentOpponentPrimary),
@@ -493,6 +404,35 @@ export function updateRecentPokemonSettings(
       selections.opponentSecondary
     )
   };
+}
+
+export async function saveMatchupRecordWithRecents({
+  input,
+  settings,
+  saveRecord,
+  saveSettings
+}: {
+  input: CreateMatchupRecordInput;
+  settings: MatchupSettings;
+  saveRecord: (input: CreateMatchupRecordInput) => Promise<MatchupRecord>;
+  saveSettings: (nextSettings: MatchupSettings) => Promise<void>;
+}): Promise<MatchupRecord> {
+  const saved = await saveRecord(input);
+
+  const settingsWithRecentPokemon = updateRecentPokemonSettings(settings, {
+    userPrimary: input.userPrimaryPokemon,
+    userSecondary: input.userSecondaryPokemon,
+    opponentPrimary: input.opponentPrimaryPokemon,
+    opponentSecondary: input.opponentSecondaryPokemon
+  });
+
+  try {
+    await saveSettings(settingsWithRecentPokemon);
+  } catch (settingsError) {
+    console.error("Failed to save recent Pokemon settings:", settingsError);
+  }
+
+  return saved;
 }
 
 function isDefaultSettings(settings: MatchupSettings): boolean {
@@ -624,7 +564,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
         input.opponentSecondaryPokemon
       );
       const format = normalizeOptionalString(input.format);
-      const latestSet = normalizeSet(input.latestSet);
+      const latestSet = normalizeMatchupSet(input.latestSet);
       const notes = normalizeOptionalString(input.notes);
 
       return {
@@ -670,7 +610,7 @@ export function createUserPersistence(options: UserPersistenceOptions = {}) {
           : existing.format;
       const latestSet =
         "latestSet" in updates
-          ? normalizeSet(updates.latestSet)
+          ? normalizeMatchupSet(updates.latestSet)
           : existing.latestSet;
       const notes =
         "notes" in updates
