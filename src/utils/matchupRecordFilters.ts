@@ -1,4 +1,4 @@
-import { normalizePokemonSlug, type PokemonOptionGroup } from "./deckArchetype";
+import { normalizePokemonSlug } from "./deckArchetype";
 import type { MatchupRecord } from "./matchupRecords";
 
 export interface MatchupRecordFilters {
@@ -17,14 +17,25 @@ export type MatchupDeckFilters = Pick<
   "userPrimary" | "userSecondary" | "opponentPrimary" | "opponentSecondary"
 >;
 
-export interface MatchupPokemonGroups {
-  userPrimary: PokemonOptionGroup[];
-  userSecondary: PokemonOptionGroup[];
-  opponentPrimary: PokemonOptionGroup[];
-  opponentSecondary: PokemonOptionGroup[];
+export type FilterHistoryMode = "replace" | "push";
+
+export interface MatchupFilterState {
+  filters: MatchupRecordFilters;
+  hasAnyFilter: boolean;
+  hasAnyDeckFilter: boolean;
 }
 
-export const MATCHUP_FILTER_PARAM_KEYS = [
+export interface FilterTransition {
+  nextParams: URLSearchParams;
+  history: FilterHistoryMode;
+  storedLatestSet?: string;
+}
+
+export interface DeckFilterToggleTransition extends FilterTransition {
+  activated: boolean;
+}
+
+const MATCHUP_FILTER_PARAM_KEYS = [
   "userPrimary",
   "userSecondary",
   "opponentPrimary",
@@ -35,14 +46,14 @@ export const MATCHUP_FILTER_PARAM_KEYS = [
   "to"
 ] as const satisfies ReadonlyArray<keyof MatchupRecordFilters>;
 
-export const EMPTY_DECK_FILTERS: MatchupDeckFilters = {
+const EMPTY_DECK_FILTERS: MatchupDeckFilters = {
   userPrimary: "",
   userSecondary: "",
   opponentPrimary: "",
   opponentSecondary: ""
 };
 
-export const EMPTY_MATCHUP_FILTERS: MatchupRecordFilters = {
+const EMPTY_MATCHUP_FILTERS: MatchupRecordFilters = {
   ...EMPTY_DECK_FILTERS,
   format: "",
   set: "",
@@ -50,12 +61,9 @@ export const EMPTY_MATCHUP_FILTERS: MatchupRecordFilters = {
   to: ""
 };
 
-export const LATEST_SET_FILTER_STORAGE_KEY =
-  "matchup-records-latest-set-filter";
-
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export function normalizeDateFilterValue(value: string | null): string {
+function normalizeDateFilterValue(value: string | null): string {
   if (!value) {
     return "";
   }
@@ -82,31 +90,14 @@ export function normalizeDateFilterValue(value: string | null): string {
   return trimmed;
 }
 
-function normalizeTrimmedValue(value: string | null): string {
-  return value?.trim() ?? "";
-}
+function normalizeFilterValue<K extends keyof MatchupRecordFilters>(
+  key: K,
+  value: string | null
+): string {
+  if (!value) {
+    return "";
+  }
 
-export function parseMatchupFiltersFromSearchParams(
-  searchParams: Pick<URLSearchParams, "get">
-): MatchupRecordFilters {
-  return {
-    userPrimary: normalizePokemonSlug(searchParams.get("userPrimary")) ?? "",
-    userSecondary:
-      normalizePokemonSlug(searchParams.get("userSecondary")) ?? "",
-    opponentPrimary:
-      normalizePokemonSlug(searchParams.get("opponentPrimary")) ?? "",
-    opponentSecondary:
-      normalizePokemonSlug(searchParams.get("opponentSecondary")) ?? "",
-    format: normalizeTrimmedValue(searchParams.get("format")),
-    set: normalizeTrimmedValue(searchParams.get("set")),
-    from: normalizeDateFilterValue(searchParams.get("from")),
-    to: normalizeDateFilterValue(searchParams.get("to"))
-  };
-}
-
-export function normalizeMatchupFilterValue<
-  K extends keyof MatchupRecordFilters
->(key: K, value: string): string {
   switch (key) {
     case "userPrimary":
     case "userSecondary":
@@ -122,14 +113,41 @@ export function normalizeMatchupFilterValue<
   }
 }
 
-export function buildMatchupFilterSearchParams(
+function parseFilters(
+  searchParams: Pick<URLSearchParams, "get">
+): MatchupRecordFilters {
+  return {
+    userPrimary: normalizeFilterValue(
+      "userPrimary",
+      searchParams.get("userPrimary")
+    ),
+    userSecondary: normalizeFilterValue(
+      "userSecondary",
+      searchParams.get("userSecondary")
+    ),
+    opponentPrimary: normalizeFilterValue(
+      "opponentPrimary",
+      searchParams.get("opponentPrimary")
+    ),
+    opponentSecondary: normalizeFilterValue(
+      "opponentSecondary",
+      searchParams.get("opponentSecondary")
+    ),
+    format: normalizeFilterValue("format", searchParams.get("format")),
+    set: normalizeFilterValue("set", searchParams.get("set")),
+    from: normalizeFilterValue("from", searchParams.get("from")),
+    to: normalizeFilterValue("to", searchParams.get("to"))
+  };
+}
+
+function buildSearchParams(
   currentSearchParams: Pick<URLSearchParams, "toString">,
   filters: MatchupRecordFilters
 ): URLSearchParams {
   const nextParams = new URLSearchParams(currentSearchParams.toString());
 
   for (const key of MATCHUP_FILTER_PARAM_KEYS) {
-    const normalized = normalizeMatchupFilterValue(key, filters[key]);
+    const normalized = normalizeFilterValue(key, filters[key]);
     if (normalized) {
       nextParams.set(key, normalized);
     } else {
@@ -140,7 +158,7 @@ export function buildMatchupFilterSearchParams(
   return nextParams;
 }
 
-export function hasAnyDeckFilter(filters: MatchupDeckFilters): boolean {
+function hasAnyDeckFilter(filters: MatchupDeckFilters): boolean {
   return Boolean(
     filters.userPrimary ||
     filters.userSecondary ||
@@ -149,14 +167,116 @@ export function hasAnyDeckFilter(filters: MatchupDeckFilters): boolean {
   );
 }
 
-export function hasAnyMatchupFilter(filters: MatchupRecordFilters): boolean {
-  return Boolean(
-    hasAnyDeckFilter(filters) ||
-    filters.format ||
-    filters.set ||
-    filters.from ||
-    filters.to
-  );
+export function readMatchupFilterState(
+  searchParams: Pick<URLSearchParams, "get">
+): MatchupFilterState {
+  const filters = parseFilters(searchParams);
+  const deckActive = hasAnyDeckFilter(filters);
+  return {
+    filters,
+    hasAnyDeckFilter: deckActive,
+    hasAnyFilter: Boolean(
+      deckActive || filters.format || filters.set || filters.from || filters.to
+    )
+  };
+}
+
+export function restoreStoredLatestSetFilter(
+  currentSearchParams: Pick<URLSearchParams, "toString">,
+  storedLatestSet: string | null
+): FilterTransition | null {
+  if (currentSearchParams.toString().length > 0) {
+    return null;
+  }
+
+  const normalizedSet = normalizeFilterValue("set", storedLatestSet);
+  if (!normalizedSet) {
+    return null;
+  }
+
+  return {
+    nextParams: buildSearchParams(currentSearchParams, {
+      ...EMPTY_MATCHUP_FILTERS,
+      set: normalizedSet
+    }),
+    history: "replace"
+  };
+}
+
+export function applyMatchupFilterChange<K extends keyof MatchupRecordFilters>(
+  currentSearchParams: Pick<URLSearchParams, "get" | "toString">,
+  key: K,
+  value: string
+): FilterTransition {
+  const normalized = normalizeFilterValue(key, value);
+  const nextFilters: MatchupRecordFilters = {
+    ...parseFilters(currentSearchParams),
+    [key]: normalized
+  };
+
+  return {
+    nextParams: buildSearchParams(currentSearchParams, nextFilters),
+    history: "replace",
+    ...(key === "set" ? { storedLatestSet: normalized } : {})
+  };
+}
+
+export function toggleMatchupDeckFilter(
+  currentSearchParams: Pick<URLSearchParams, "get" | "toString">,
+  deck: MatchupDeckFilters
+): DeckFilterToggleTransition {
+  const current = parseFilters(currentSearchParams);
+  const normalizedDeck: MatchupDeckFilters = {
+    userPrimary: normalizeFilterValue("userPrimary", deck.userPrimary),
+    userSecondary: normalizeFilterValue("userSecondary", deck.userSecondary),
+    opponentPrimary: normalizeFilterValue(
+      "opponentPrimary",
+      deck.opponentPrimary
+    ),
+    opponentSecondary: normalizeFilterValue(
+      "opponentSecondary",
+      deck.opponentSecondary
+    )
+  };
+
+  const hasTargetDeck = hasAnyDeckFilter(normalizedDeck);
+  const isCurrentlyActive =
+    hasTargetDeck && isDeckFilterEqual(current, normalizedDeck);
+  const shouldActivate = hasTargetDeck && !isCurrentlyActive;
+  const nextFilters: MatchupRecordFilters = {
+    ...current,
+    ...(shouldActivate ? normalizedDeck : EMPTY_DECK_FILTERS)
+  };
+
+  return {
+    nextParams: buildSearchParams(currentSearchParams, nextFilters),
+    history: "push",
+    activated: shouldActivate
+  };
+}
+
+export function clearMatchupDeckFilters(
+  currentSearchParams: Pick<URLSearchParams, "get" | "toString">
+): FilterTransition {
+  const nextFilters: MatchupRecordFilters = {
+    ...parseFilters(currentSearchParams),
+    ...EMPTY_DECK_FILTERS
+  };
+
+  return {
+    nextParams: buildSearchParams(currentSearchParams, nextFilters),
+    history: "replace"
+  };
+}
+
+export function clearAllMatchupFilters(
+  currentSearchParams: Pick<URLSearchParams, "toString">
+): FilterTransition {
+  return {
+    nextParams: buildSearchParams(currentSearchParams, EMPTY_MATCHUP_FILTERS),
+    history: "replace",
+    storedLatestSet: ""
+  };
 }
 
 export function isDeckFilterEqual(

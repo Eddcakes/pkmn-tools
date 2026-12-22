@@ -4,35 +4,28 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo } from "react";
 
 import {
-  buildMatchupFilterSearchParams,
-  EMPTY_DECK_FILTERS,
-  EMPTY_MATCHUP_FILTERS,
-  hasAnyDeckFilter,
-  hasAnyMatchupFilter,
-  LATEST_SET_FILTER_STORAGE_KEY,
+  applyMatchupFilterChange,
+  clearAllMatchupFilters,
+  clearMatchupDeckFilters,
+  type FilterTransition,
   type MatchupDeckFilters,
   type MatchupRecordFilters,
-  normalizeMatchupFilterValue,
-  parseMatchupFiltersFromSearchParams
+  readMatchupFilterState,
+  restoreStoredLatestSetFilter,
+  toggleMatchupDeckFilter
 } from "@/utils/matchupRecordFilters";
 
-export type FilterHistoryMode = "replace" | "push";
+const LATEST_SET_FILTER_STORAGE_KEY = "matchup-records-latest-set-filter";
 
-export interface FilterUpdateOptions {
-  history?: FilterHistoryMode;
-}
-
-function readStoredLatestSet(): string {
+function readStoredLatestSet(): string | null {
   if (typeof window === "undefined") {
-    return "";
+    return null;
   }
 
   try {
-    return (
-      window.localStorage.getItem(LATEST_SET_FILTER_STORAGE_KEY)?.trim() ?? ""
-    );
+    return window.localStorage.getItem(LATEST_SET_FILTER_STORAGE_KEY);
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -42,9 +35,8 @@ function writeStoredLatestSet(value: string): void {
   }
 
   try {
-    const trimmed = value.trim();
-    if (trimmed) {
-      window.localStorage.setItem(LATEST_SET_FILTER_STORAGE_KEY, trimmed);
+    if (value) {
+      window.localStorage.setItem(LATEST_SET_FILTER_STORAGE_KEY, value);
     } else {
       window.localStorage.removeItem(LATEST_SET_FILTER_STORAGE_KEY);
     }
@@ -53,139 +45,88 @@ function writeStoredLatestSet(value: string): void {
   }
 }
 
-function updateBrowserUrl(
-  nextFilters: MatchupRecordFilters,
-  historyMode: FilterHistoryMode
-): void {
+function runBrowserUrlTransition<T extends FilterTransition>(
+  buildTransition: (currentParams: URLSearchParams) => T | null
+): T | null {
   if (typeof window === "undefined") {
-    return;
+    return null;
   }
 
-  const currentParams = new URLSearchParams(window.location.search);
-  const nextParams = buildMatchupFilterSearchParams(currentParams, nextFilters);
-  const nextQuery = nextParams.toString();
+  const transition = buildTransition(
+    new URLSearchParams(window.location.search)
+  );
+  if (!transition) {
+    return null;
+  }
+
+  if (transition.storedLatestSet !== undefined) {
+    writeStoredLatestSet(transition.storedLatestSet);
+  }
+
+  const nextQuery = transition.nextParams.toString();
   const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
   const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
-  if (nextUrl === currentUrl) {
-    return;
+  if (nextUrl !== currentUrl) {
+    if (transition.history === "push") {
+      window.history.pushState(null, "", nextUrl);
+    } else {
+      window.history.replaceState(null, "", nextUrl);
+    }
   }
 
-  if (historyMode === "push") {
-    window.history.pushState(null, "", nextUrl);
-  } else {
-    window.history.replaceState(null, "", nextUrl);
-  }
+  return transition;
 }
 
 export function useMatchupRecordFilters() {
   const searchParams = useSearchParams();
   const searchParamsKey = searchParams.toString();
 
-  const filters = useMemo(
-    () => parseMatchupFiltersFromSearchParams(searchParams),
+  const { filters, hasAnyFilter, hasAnyDeckFilter } = useMemo(
+    () => readMatchupFilterState(searchParams),
     [searchParams]
   );
 
-  // Restore the saved latestSet when /matchup-records has no query params,
-  // using replaceState so browser Back does not loop.
   useEffect(() => {
     if (searchParamsKey.length > 0) {
       return;
     }
 
-    const storedLatestSet = readStoredLatestSet();
-    if (!storedLatestSet) {
-      return;
-    }
-
-    updateBrowserUrl(
-      {
-        ...EMPTY_MATCHUP_FILTERS,
-        set: storedLatestSet
-      },
-      "replace"
+    runBrowserUrlTransition((currentParams) =>
+      restoreStoredLatestSetFilter(currentParams, readStoredLatestSet())
     );
   }, [searchParamsKey]);
 
-  const getCurrentFilters = useCallback((): MatchupRecordFilters => {
-    if (typeof window === "undefined") {
-      return filters;
-    }
-
-    return parseMatchupFiltersFromSearchParams(
-      new URLSearchParams(window.location.search)
-    );
-  }, [filters]);
-
   const setFilter = useCallback(
-    <K extends keyof MatchupRecordFilters>(
-      key: K,
-      value: string,
-      options?: FilterUpdateOptions
-    ) => {
-      const normalized = normalizeMatchupFilterValue(key, value);
-      if (key === "set") {
-        writeStoredLatestSet(normalized);
-      }
-
-      const nextFilters: MatchupRecordFilters = {
-        ...getCurrentFilters(),
-        [key]: normalized
-      };
-      updateBrowserUrl(nextFilters, options?.history ?? "replace");
+    <K extends keyof MatchupRecordFilters>(key: K, value: string) => {
+      runBrowserUrlTransition((currentParams) =>
+        applyMatchupFilterChange(currentParams, key, value)
+      );
     },
-    [getCurrentFilters]
+    []
   );
 
-  const setDeckFilters = useCallback(
-    (deck: MatchupDeckFilters, options?: FilterUpdateOptions) => {
-      const nextFilters: MatchupRecordFilters = {
-        ...getCurrentFilters(),
-        userPrimary: normalizeMatchupFilterValue(
-          "userPrimary",
-          deck.userPrimary
-        ),
-        userSecondary: normalizeMatchupFilterValue(
-          "userSecondary",
-          deck.userSecondary
-        ),
-        opponentPrimary: normalizeMatchupFilterValue(
-          "opponentPrimary",
-          deck.opponentPrimary
-        ),
-        opponentSecondary: normalizeMatchupFilterValue(
-          "opponentSecondary",
-          deck.opponentSecondary
-        )
-      };
-      updateBrowserUrl(nextFilters, options?.history ?? "replace");
-    },
-    [getCurrentFilters]
-  );
+  const toggleDeckFilter = useCallback((deck: MatchupDeckFilters): boolean => {
+    const transition = runBrowserUrlTransition((currentParams) =>
+      toggleMatchupDeckFilter(currentParams, deck)
+    );
+    return transition?.activated ?? false;
+  }, []);
 
-  const clearDeckFilters = useCallback(
-    (options?: FilterUpdateOptions) => {
-      const nextFilters: MatchupRecordFilters = {
-        ...getCurrentFilters(),
-        ...EMPTY_DECK_FILTERS
-      };
-      updateBrowserUrl(nextFilters, options?.history ?? "replace");
-    },
-    [getCurrentFilters]
-  );
+  const clearDeckFilters = useCallback(() => {
+    runBrowserUrlTransition(clearMatchupDeckFilters);
+  }, []);
 
-  const clearAllFilters = useCallback((options?: FilterUpdateOptions) => {
-    writeStoredLatestSet("");
-    updateBrowserUrl(EMPTY_MATCHUP_FILTERS, options?.history ?? "replace");
+  const clearAllFilters = useCallback(() => {
+    runBrowserUrlTransition(clearAllMatchupFilters);
   }, []);
 
   return {
     filters,
-    hasAnyFilter: hasAnyMatchupFilter(filters),
-    hasAnyDeckFilter: hasAnyDeckFilter(filters),
+    hasAnyFilter,
+    hasAnyDeckFilter,
     setFilter,
-    setDeckFilters,
+    toggleDeckFilter,
     clearDeckFilters,
     clearAllFilters
   };

@@ -17,7 +17,7 @@ import {
   updateRecentPokemonSettings,
   validateMatchupRecordDraft
 } from "@/stores/userPersistence";
-import type { MatchupPokemonGroups } from "@/utils/matchupRecordFilters";
+import type { MatchupPokemonGroups } from "@/utils/deckArchetype";
 import type { MatchupRecord, MatchupResult } from "@/utils/matchupRecords";
 
 const RESULT_BUTTON_OPTIONS: ButtonGroupOption<MatchupResult>[] = [

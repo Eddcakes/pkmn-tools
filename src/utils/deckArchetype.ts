@@ -12,6 +12,13 @@ export interface PokemonOptionGroup {
   options: PokemonOption[];
 }
 
+export interface MatchupPokemonGroups {
+  userPrimary: PokemonOptionGroup[];
+  userSecondary: PokemonOptionGroup[];
+  opponentPrimary: PokemonOptionGroup[];
+  opponentSecondary: PokemonOptionGroup[];
+}
+
 const POKEMON_LABEL_BY_SLUG = new Map(
   POKEMON_VISIBLE_OPTIONS.map((option) => [option.value, option.label])
 );
