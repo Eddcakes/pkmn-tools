@@ -3,15 +3,13 @@
 import { useState } from "react";
 
 import { Alert } from "@/components/Alert";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { DeckPokemonBadge } from "@/components/DeckPokemonBadge";
+import { SavedDeckModal } from "@/features/SavedDeckModal";
 import { useSavedDecks } from "@/hooks/useUserPersistence";
 import type { SavedDeck } from "@/stores/userPersistence";
 import { exportDeckToClipboard } from "@/utils/clipboard";
-
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
-import { EditDeckModal } from "../../features/EditDeckModal";
-import { ImportDeckModal } from "../../features/ImportDeckModal";
 
 const SKELETON_DECKS = [0, 1];
 
@@ -206,26 +204,49 @@ export default function SavedDecksPage() {
       )}
 
       {/* Import Modal */}
-      <ImportDeckModal
+      <SavedDeckModal
         key={importModalOpen ? "import-open" : "import-closed"}
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}
-        onImported={handleImportComplete}
-        onSaveDeck={saveDeck}
+        title="Import Deck"
+        submitLabel="Import Deck"
+        submittingLabel="Importing..."
+        onSubmit={async (data) => {
+          await saveDeck(data);
+          handleImportComplete();
+        }}
       />
 
       {/* Edit Modal */}
-      <EditDeckModal
+      <SavedDeckModal
         key={
           editModalOpen
             ? `edit-deck-${editingDeck?.id ?? "none"}`
             : "edit-deck-closed"
         }
-        isOpen={editModalOpen}
+        isOpen={editModalOpen && editingDeck !== null}
         onClose={handleEditModalClose}
-        onUpdated={handleEditComplete}
-        deck={editingDeck}
-        onUpdateDeck={updateDeck}
+        title="Edit Deck"
+        submitLabel="Update Deck"
+        submittingLabel="Updating..."
+        initialDraft={
+          editingDeck
+            ? {
+                label: editingDeck.label,
+                deckList: editingDeck.deckList,
+                primaryPokemon: editingDeck.primaryPokemon,
+                secondaryPokemon: editingDeck.secondaryPokemon ?? ""
+              }
+            : undefined
+        }
+        onSubmit={async (data) => {
+          if (!editingDeck) return;
+          const updated = await updateDeck(editingDeck.id, data);
+          if (!updated) {
+            throw new Error("Failed to update deck - deck not found");
+          }
+          handleEditComplete();
+        }}
       />
     </div>
   );

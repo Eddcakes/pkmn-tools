@@ -1,25 +1,25 @@
 "use client";
 
-import { useSavedDecks } from "@/hooks/useUserPersistence";
+import { Button } from "@/components/Button";
+import { Modal } from "@/components/Modal";
+import { ModalFooter } from "@/components/ModalFooter";
 import type { SavedDeck } from "@/stores/userPersistence";
-
-import { Button } from "../components/Button";
-import { Modal } from "../components/Modal";
-import { ModalFooter } from "../components/ModalFooter";
 
 interface LoadDeckModalProps {
   isOpen: boolean;
   onClose: () => void;
+  savedDecks: SavedDeck[];
+  isLoading: boolean;
   onLoadDeck: (deck: SavedDeck) => void;
 }
 
 export function LoadDeckModal({
   isOpen,
   onClose,
+  savedDecks,
+  isLoading,
   onLoadDeck
 }: LoadDeckModalProps) {
-  const { decks: savedDecks, isLoading } = useSavedDecks();
-
   return (
     <Modal
       isOpen={isOpen}
