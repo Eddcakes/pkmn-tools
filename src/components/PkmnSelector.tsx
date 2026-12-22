@@ -25,7 +25,7 @@ interface PkmnSelectorProps {
   id?: string;
   name?: string;
   value: string;
-  onChange: (value: string, name?: string) => void;
+  onChange: (value: string) => void;
   label?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -107,7 +107,7 @@ export function PkmnSelector({
       virtualized
       items={comboboxGroups}
       value={selectedItem}
-      onValueChange={(nextItem) => onChange(nextItem?.value ?? "", name)}
+      onValueChange={(nextItem) => onChange(nextItem?.value ?? "")}
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen && document.activeElement === inputRef.current) {

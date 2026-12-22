@@ -3,14 +3,14 @@
 import { useState } from "react";
 
 import { Alert, Card, Link } from "@/components";
+import { Button } from "@/components/Button";
+import { PkmnSelector } from "@/components/PkmnSelector";
+import { ComparisonTable } from "@/features/ComparisonTable";
+import { LoadDeckModal } from "@/features/LoadDeckModal";
+import { SavedDeckModal } from "@/features/SavedDeckModal";
+import { useSavedDecks } from "@/hooks/useUserPersistence";
 import type { SavedDeck } from "@/stores/userPersistence";
 import { buildDeckComparison } from "@/utils/deckComparison";
-
-import { Button } from "../../components/Button";
-import { PkmnSelector } from "../../components/PkmnSelector";
-import { ComparisonTable } from "../../features/ComparisonTable";
-import { LoadDeckModal } from "../../features/LoadDeckModal";
-import { SaveDeckModal } from "../../features/SaveDeckModal";
 
 const MAX_DECKS = 6;
 
@@ -23,6 +23,11 @@ interface DeckEntry {
 }
 
 export default function ComparisonPage() {
+  const {
+    decks: savedDecks,
+    saveDeck,
+    isLoading: isSavedDecksLoading
+  } = useSavedDecks();
   const [decks, setDecks] = useState<DeckEntry[]>([
     {
       id: "1",
@@ -93,21 +98,6 @@ export default function ComparisonPage() {
     }
   };
 
-  const handleDeckPokemonChange = (
-    deckId: string,
-    value: string,
-    name?: string
-  ) => {
-    if (name === "primaryPokemon") {
-      updateDeck(deckId, "primaryPokemon", value);
-      return;
-    }
-
-    if (name === "secondaryPokemon") {
-      updateDeck(deckId, "secondaryPokemon", value);
-    }
-  };
-
   const handleSaveDeck = (deckId: string) => {
     const deck = decks.find((d) => d.id === deckId);
     if (deck) {
@@ -170,8 +160,8 @@ export default function ComparisonPage() {
                       id={`deck-primary-pokemon-${deck.id}`}
                       name="primaryPokemon"
                       value={deck.primaryPokemon}
-                      onChange={(value, name) =>
-                        handleDeckPokemonChange(deck.id, value, name)
+                      onChange={(value) =>
+                        updateDeck(deck.id, "primaryPokemon", value)
                       }
                       label="Primary Pokemon"
                       hideLabel
@@ -182,8 +172,8 @@ export default function ComparisonPage() {
                       id={`deck-secondary-pokemon-${deck.id}`}
                       name="secondaryPokemon"
                       value={deck.secondaryPokemon}
-                      onChange={(value, name) =>
-                        handleDeckPokemonChange(deck.id, value, name)
+                      onChange={(value) =>
+                        updateDeck(deck.id, "secondaryPokemon", value)
                       }
                       label="Secondary Pokemon (Optional)"
                       hideLabel
@@ -287,21 +277,27 @@ Energy: 11
         }
         isOpen={loadModalOpen}
         onClose={() => setLoadModalOpen(false)}
+        savedDecks={savedDecks}
+        isLoading={isSavedDecksLoading}
         onLoadDeck={handleLoadDeck}
       />
 
-      <SaveDeckModal
+      <SavedDeckModal
         key={
           saveModalOpen
             ? `save-deck-${activeDeckId ?? "none"}`
             : "save-deck-closed"
         }
-        isOpen={saveModalOpen}
+        isOpen={saveModalOpen && activeDeck !== undefined}
         onClose={() => setSaveModalOpen(false)}
-        deckList={activeDeck?.deckList ?? ""}
-        initialLabel={activeDeck?.label ?? ""}
-        primaryPokemon={activeDeck?.primaryPokemon ?? ""}
-        secondaryPokemon={activeDeck?.secondaryPokemon ?? ""}
+        title="Save Deck"
+        submitLabel="Save Deck"
+        submittingLabel="Saving..."
+        showDeckList={false}
+        initialDraft={activeDeck}
+        onSubmit={async (data) => {
+          await saveDeck(data);
+        }}
       />
     </div>
   );
