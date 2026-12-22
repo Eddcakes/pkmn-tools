@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildMatchupChart,
   type MatchupRecord,
-  type MatchupResult
+  type MatchupResult,
+  validateMatchupRecordDraft
 } from "@/utils/matchupRecords";
 
 function makeRecord(
@@ -170,5 +171,50 @@ describe("buildMatchupChart", () => {
         expectedTier
       ])
     );
+  });
+});
+
+describe("validateMatchupRecordDraft", () => {
+  it("normalizes slugs, uppercases latestSet, and requires latestSet when format is selected", () => {
+    expect(
+      validateMatchupRecordDraft({
+        userPrimaryPokemon: "Raging Bolt",
+        userSecondaryPokemon: "",
+        opponentPrimaryPokemon: "Charizard",
+        opponentSecondaryPokemon: "",
+        result: "win",
+        format: " H-on ",
+        latestSet: " pbl ",
+        notes: "  "
+      })
+    ).toEqual({
+      ok: true,
+      data: {
+        userPrimaryPokemon: "raging-bolt",
+        userSecondaryPokemon: undefined,
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: undefined,
+        result: "win",
+        format: "H-on",
+        latestSet: "PBL",
+        notes: undefined
+      }
+    });
+
+    expect(
+      validateMatchupRecordDraft({
+        userPrimaryPokemon: "dragapult",
+        userSecondaryPokemon: "",
+        opponentPrimaryPokemon: "charizard",
+        opponentSecondaryPokemon: "",
+        result: "win",
+        format: "H-on",
+        latestSet: "",
+        notes: ""
+      })
+    ).toEqual({
+      ok: false,
+      error: "Please select latest set when format is selected"
+    });
   });
 });

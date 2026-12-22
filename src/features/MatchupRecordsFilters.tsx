@@ -19,25 +19,6 @@ interface MatchupRecordsFiltersProps {
   latestSetOptions: SelectOption[];
 }
 
-function resolveSelectState(value: string, options: SelectOption[]) {
-  if (!value) {
-    return { value: "", options };
-  }
-
-  const matched = options.find(
-    (option) => option.value.toLowerCase() === value.toLowerCase()
-  );
-  if (matched) {
-    return { value: matched.value, options };
-  }
-
-  // Keep unrecognized or still-loading URL values visible and clearable
-  return {
-    value,
-    options: [{ value, label: value }, ...options]
-  };
-}
-
 export function MatchupRecordsFilters({
   filters,
   onFilterChange,
@@ -49,9 +30,6 @@ export function MatchupRecordsFilters({
   formatOptions,
   latestSetOptions
 }: MatchupRecordsFiltersProps) {
-  const resolvedFormat = resolveSelectState(filters.format, formatOptions);
-  const resolvedLatestSet = resolveSelectState(filters.set, latestSetOptions);
-
   return (
     <div className="space-y-4">
       <div>
@@ -128,18 +106,18 @@ export function MatchupRecordsFilters({
           <Select
             id="filter-format"
             label="Filter Format"
-            value={resolvedFormat.value}
+            value={filters.format}
             onChange={(value) => onFilterChange("format", value)}
-            options={resolvedFormat.options}
+            options={formatOptions}
             placeholder="Select Format"
           />
 
           <Select
             id="filter-latest-set"
             label="Filter Latest Set"
-            value={resolvedLatestSet.value}
+            value={filters.set}
             onChange={(value) => onFilterChange("set", value)}
-            options={resolvedLatestSet.options}
+            options={latestSetOptions}
             placeholder="Select Latest Set"
           />
         </div>

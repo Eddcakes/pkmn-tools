@@ -1,31 +1,30 @@
 import { type SubmitEvent, useId, useState } from "react";
 
 import { Alert } from "@/components/Alert";
+import { Button } from "@/components/Button";
+import { Modal } from "@/components/Modal";
+import { ModalFooter } from "@/components/ModalFooter";
+import { Select, type SelectOption } from "@/components/Select";
 import type { MatchupSettings } from "@/stores/userPersistence";
-
-import { Button } from "../components/Button";
-import { Modal } from "../components/Modal";
-import { ModalFooter } from "../components/ModalFooter";
-import { Select } from "../components/Select";
-import { useMatchupCatalog } from "../hooks/useMatchupCatalog";
 
 interface MatchupSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   settings: MatchupSettings;
+  formatOptions: SelectOption[];
+  latestSetOptions: SelectOption[];
   onSaveSettings: (settings: MatchupSettings) => Promise<void>;
-  onUpdated?: () => void;
 }
 
 export function MatchupSettingsModal({
   isOpen,
   onClose,
   settings: initialSettings,
-  onSaveSettings,
-  onUpdated
+  formatOptions,
+  latestSetOptions,
+  onSaveSettings
 }: MatchupSettingsModalProps) {
   const formId = useId();
-  const { formats, latestSets } = useMatchupCatalog();
   const [settings, setSettings] = useState<MatchupSettings>(initialSettings);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +41,6 @@ export function MatchupSettingsModal({
       await onSaveSettings(settings);
       setSuccessMessage("Settings saved successfully!");
       setTimeout(() => {
-        onUpdated?.();
         onClose();
       }, 1000);
     } catch (err) {
@@ -85,7 +83,6 @@ export function MatchupSettingsModal({
           </Alert>
         )}
 
-        {/* Format Default */}
         <div>
           <Select
             id="default-format"
@@ -98,16 +95,12 @@ export function MatchupSettingsModal({
                 defaultFormat: value || undefined
               })
             }
-            options={formats.map((formatOption) => ({
-              value: formatOption,
-              label: formatOption
-            }))}
+            options={formatOptions}
             placeholder="No default format"
             disabled={isSubmitting}
           />
         </div>
 
-        {/* Latest Set Default */}
         <div>
           <Select
             id="default-set"
@@ -120,10 +113,7 @@ export function MatchupSettingsModal({
                 defaultSet: value || undefined
               })
             }
-            options={latestSets.map((setOption) => ({
-              value: setOption,
-              label: setOption
-            }))}
+            options={latestSetOptions}
             placeholder="No default set"
             disabled={isSubmitting}
           />

@@ -30,6 +30,95 @@ export interface MatchupRecord {
   updatedAt: string;
 }
 
+export interface CreateMatchupRecordInput {
+  result: MatchupResult;
+  userPrimaryPokemon: string;
+  userSecondaryPokemon?: string;
+  opponentPrimaryPokemon: string;
+  opponentSecondaryPokemon?: string;
+  format?: string;
+  latestSet?: string;
+  notes?: string;
+}
+
+export type UpdateMatchupRecordInput = Partial<CreateMatchupRecordInput>;
+
+export interface MatchupRecordDraft {
+  userPrimaryPokemon: string;
+  userSecondaryPokemon: string;
+  opponentPrimaryPokemon: string;
+  opponentSecondaryPokemon: string;
+  result: MatchupResult | "";
+  format: string;
+  latestSet: string;
+  notes: string;
+}
+
+export function validateMatchupRecordDraft(
+  draft: MatchupRecordDraft
+): { ok: true; data: CreateMatchupRecordInput } | { ok: false; error: string } {
+  const userPrimary = normalizePokemonSlug(draft.userPrimaryPokemon);
+  if (!userPrimary) {
+    return {
+      ok: false,
+      error: "Please select a primary Pokemon for your deck"
+    };
+  }
+
+  const userSecondary = normalizePokemonSlug(draft.userSecondaryPokemon);
+  if (draft.userSecondaryPokemon.trim() && !userSecondary) {
+    return {
+      ok: false,
+      error: "Please select a valid secondary Pokemon for your deck"
+    };
+  }
+
+  const opponentPrimary = normalizePokemonSlug(draft.opponentPrimaryPokemon);
+  if (!opponentPrimary) {
+    return {
+      ok: false,
+      error: "Please select a primary Pokemon for the opponent deck"
+    };
+  }
+
+  const opponentSecondary = normalizePokemonSlug(
+    draft.opponentSecondaryPokemon
+  );
+  if (draft.opponentSecondaryPokemon.trim() && !opponentSecondary) {
+    return {
+      ok: false,
+      error: "Please select a valid secondary Pokemon for the opponent deck"
+    };
+  }
+
+  if (!draft.result) {
+    return { ok: false, error: "Please select match result" };
+  }
+
+  const format = draft.format.trim() || undefined;
+  const latestSet = draft.latestSet.trim().toUpperCase() || undefined;
+  if (format && !latestSet) {
+    return {
+      ok: false,
+      error: "Please select latest set when format is selected"
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      userPrimaryPokemon: userPrimary,
+      userSecondaryPokemon: userSecondary,
+      opponentPrimaryPokemon: opponentPrimary,
+      opponentSecondaryPokemon: opponentSecondary,
+      result: draft.result,
+      format,
+      latestSet,
+      notes: draft.notes.trim() || undefined
+    }
+  };
+}
+
 export type WinRateTier =
   | "veryLow"
   | "low"
