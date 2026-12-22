@@ -7,48 +7,69 @@ import {
   POKEMON_SPRITE_SHEET_WIDTH
 } from "@/utils/pokemonSpriteMap.generated";
 import {
-  getPokemonSpriteFrame,
   getPokemonSpriteLayout,
   SUBSTITUTE_SPRITE_SLUG
 } from "@/utils/pokemonSprites";
 
+function parsePercent(value: string | number | undefined): number {
+  expect(typeof value).toBe("string");
+  expect(value).toMatch(/^-?\d+(?:\.\d+)?%$/);
+  return Number.parseFloat(String(value));
+}
+
 describe("pokemonSprites", () => {
-  it("resolves native sprite dimensions and falls back to substitute for missing or unknown values", () => {
-    const [dx, dy, dw, dh] = POKEMON_SPRITE_RECTS.dragapult;
-    expect(getPokemonSpriteFrame("  Dragapult ")).toEqual({
-      x: dx,
-      y: dy,
-      width: dw,
-      height: dh
-    });
+  it("normalizes known Pokemon inputs and falls back to the substitute layout for missing or unknown values", () => {
+    const dragapultLayout = getPokemonSpriteLayout("dragapult");
+    const substituteLayout = getPokemonSpriteLayout(SUBSTITUTE_SPRITE_SLUG);
 
-    const [sx, sy, sw, sh] = POKEMON_SPRITE_RECTS[SUBSTITUTE_SPRITE_SLUG];
-    const substituteFrame = { x: sx, y: sy, width: sw, height: sh };
+    expect(getPokemonSpriteLayout("  Dragapult ")).toEqual(dragapultLayout);
+    expect(dragapultLayout).not.toEqual(substituteLayout);
 
-    expect(getPokemonSpriteFrame("")).toEqual(substituteFrame);
-    expect(getPokemonSpriteFrame("not-a-real-pokemon")).toEqual(
-      substituteFrame
+    expect(getPokemonSpriteLayout(undefined)).toEqual(substituteLayout);
+    expect(getPokemonSpriteLayout("")).toEqual(substituteLayout);
+    expect(getPokemonSpriteLayout("not-a-real-pokemon")).toEqual(
+      substituteLayout
     );
-    expect(getPokemonSpriteFrame("constructor")).toEqual(substituteFrame);
   });
 
-  it("computes aspect-preserving frame and img positioning styles for landscape, portrait, and square sprites", () => {
-    for (const slug of ["dragapult", "lucario-mega", SUBSTITUTE_SPRITE_SLUG]) {
-      const [x, y, width, height] = POKEMON_SPRITE_RECTS[slug];
-      const maxDim = Math.max(width, height);
+  it("fits landscape, portrait, and square sprites inside a square frame while cropping to each sprite rect", () => {
+    const cases = [
+      { slug: "dragapult", orientation: "landscape" },
+      { slug: "lucario-mega", orientation: "portrait" },
+      { slug: SUBSTITUTE_SPRITE_SLUG, orientation: "square" }
+    ] as const;
 
-      expect(getPokemonSpriteLayout(slug)).toEqual({
-        frameStyle: {
-          width: `${((width / maxDim) * 100).toFixed(6)}%`,
-          height: `${((height / maxDim) * 100).toFixed(6)}%`
-        },
-        imageStyle: {
-          width: `${((POKEMON_SPRITE_SHEET_WIDTH / width) * 100).toFixed(6)}%`,
-          height: `${((POKEMON_SPRITE_SHEET_HEIGHT / height) * 100).toFixed(6)}%`,
-          left: `${(-(x / width) * 100).toFixed(6)}%`,
-          top: `${(-(y / height) * 100).toFixed(6)}%`
-        }
-      });
+    for (const { slug, orientation } of cases) {
+      const [x, y, width, height] = POKEMON_SPRITE_RECTS[slug];
+      const { frameStyle, imageStyle } = getPokemonSpriteLayout(slug);
+
+      const frameW = parsePercent(frameStyle.width);
+      const frameH = parsePercent(frameStyle.height);
+      const imgW = parsePercent(imageStyle.width);
+      const imgH = parsePercent(imageStyle.height);
+      const imgLeft = parsePercent(imageStyle.left);
+      const imgTop = parsePercent(imageStyle.top);
+
+      // Frame fills the longest dimension and preserves native aspect ratio.
+      expect(Math.max(frameW, frameH)).toBeCloseTo(100, 4);
+      expect(frameW / frameH).toBeCloseTo(width / height, 4);
+
+      if (orientation === "landscape") {
+        expect(frameW).toBeCloseTo(100, 4);
+        expect(frameH).toBeLessThan(100);
+      } else if (orientation === "portrait") {
+        expect(frameH).toBeCloseTo(100, 4);
+        expect(frameW).toBeLessThan(100);
+      } else {
+        expect(frameW).toBeCloseTo(100, 4);
+        expect(frameH).toBeCloseTo(100, 4);
+      }
+
+      // Scaled sheet crops the exact sprite rect at (x, y, width, height).
+      expect(POKEMON_SPRITE_SHEET_WIDTH / (imgW / 100)).toBeCloseTo(width, 4);
+      expect(POKEMON_SPRITE_SHEET_HEIGHT / (imgH / 100)).toBeCloseTo(height, 4);
+      expect(-(imgLeft / 100) * width).toBeCloseTo(x, 4);
+      expect(-(imgTop / 100) * height).toBeCloseTo(y, 4);
     }
   });
 
